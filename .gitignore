@@ -4,6 +4,20 @@
 !.env.example
 /config/
 /venv/
+
+# Terraform local state, plans and secrets
+/terraform/.terraform/
+/terraform/*.tfstate
+/terraform/*.tfstate.*
+/terraform/*.tfvars
+/terraform/*.tfvars.json
+/terraform/*.tfplan
+
+# dbt build output and local state
+/dbt/target/
+/dbt/logs/
+/dbt/dbt_packages/
+/dbt/.user.yml
 .venv/
 __pycache__/
 *.py[cod]

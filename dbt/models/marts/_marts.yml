@@ -1,0 +1,53 @@
+version: 2
+
+models:
+  - name: mv_holdings_by_quarter
+    description: >
+      One row per fund, instrument and quarter-end. market_value_sek is the value
+      reported by FI (NULL where not loaded). qoq_delta is the percentage change in
+      market value versus the previous calendar quarter (NULL when unavailable).
+    columns:
+      - name: isin
+        data_tests: [not_null]
+      - name: fund_name
+        data_tests: [not_null]
+      - name: quarter_end
+        data_tests: [not_null]
+  - name: v_fondinsyn_quarter_summary
+    columns:
+      - name: quarter_end
+        data_tests: [not_null, unique]
+  - name: v_fondinsyn_latest_fund_values
+    columns:
+      - name: fund_name
+        data_tests: [not_null, unique]
+  - name: v_fondinsyn_latest_security_values
+    columns:
+      - name: isin
+        data_tests: [not_null]
+
+unit_tests:
+  - name: reported_market_value_and_qoq_delta_logic
+    model: mv_holdings_by_quarter
+    given:
+      - input: ref('stg_funds')
+        rows:
+          - {fund_id: 1, fund_name: Fund A, provider: P}
+      - input: ref('stg_assets')
+        rows:
+          - {asset_id: 1, isin: SE0000000001, security_name: Alpha}
+          - {asset_id: 2, isin: SE0000000002, security_name: Beta}
+      - input: ref('stg_holdings')
+        rows:
+          - {fund_id: 1, asset_id: 1, portfolio_weight: 1.0, market_value_sek: 100, quarter_end: 2026-03-31}
+          - {fund_id: 1, asset_id: 1, portfolio_weight: 1.1, market_value_sek: 150, quarter_end: 2026-06-30}
+          - {fund_id: 1, asset_id: 1, portfolio_weight: 1.2, market_value_sek: 300, quarter_end: 2026-12-31}
+          - {fund_id: 1, asset_id: 2, portfolio_weight: 2.0, market_value_sek: null, quarter_end: 2026-03-31}
+          - {fund_id: 1, asset_id: 2, portfolio_weight: 2.1, market_value_sek: 80, quarter_end: 2026-06-30}
+    expect:
+      rows:
+        - {isin: SE0000000001, fund_name: Fund A, security_name: Alpha, market_value_sek: 100, portfolio_weight: "1.000000", qoq_delta: null, quarter_end: 2026-03-31}
+        - {isin: SE0000000001, fund_name: Fund A, security_name: Alpha, market_value_sek: 150, portfolio_weight: "1.100000", qoq_delta: "50.0000", quarter_end: 2026-06-30}
+        - {isin: SE0000000001, fund_name: Fund A, security_name: Alpha, market_value_sek: 300, portfolio_weight: "1.200000", qoq_delta: null, quarter_end: 2026-12-31}
+        - {isin: SE0000000002, fund_name: Fund A, security_name: Beta, market_value_sek: null, portfolio_weight: "2.000000", qoq_delta: null, quarter_end: 2026-03-31}
+        - {isin: SE0000000002, fund_name: Fund A, security_name: Beta, market_value_sek: 80, portfolio_weight: "2.100000", qoq_delta: null, quarter_end: 2026-06-30}

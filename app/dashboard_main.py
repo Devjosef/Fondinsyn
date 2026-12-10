@@ -4,7 +4,7 @@ import re
 import calendar
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 from urllib.parse import parse_qs, urlsplit
 
 from fastapi import FastAPI, Query
@@ -35,6 +35,10 @@ FI_ARCHIVE_TIMESTAMP = re.compile(
 )
 
 DATABASE_URL = os.getenv("DATABASE_URL")
+ANALYTICS_SCHEMA = os.getenv("ANALYTICS_SCHEMA", "analytics_dbt")
+if not re.fullmatch(r"[a-z_][a-z0-9_]*", ANALYTICS_SCHEMA):
+    raise ValueError("ANALYTICS_SCHEMA must be a lowercase SQL identifier")
+HOLDINGS_VIEW = f"{ANALYTICS_SCHEMA}.mv_holdings_by_quarter"
 engine = None
 DB_CONNECTED = False
 
@@ -56,6 +60,9 @@ if DATABASE_URL:
         logger.warning("Falling back to mock data")
 else:
     logger.info("DATABASE_URL is unset; using mock data")
+
+DEMO_DB_UNAVAILABLE = "Databasen är inte tillgänglig."
+DEMO_QUERY_FAILED = "Databasen kunde inte besvara frågan."
 
 MOCK_HOLDINGS = [
     {
@@ -173,19 +180,19 @@ def get_diagnostic_status() -> Dict[str, Any]:
             "last_update": "N/A",
             "quarter_id": None,
             "quarter_end_date": None,
-            "record_count": len(MOCK_HOLDINGS),
+            "record_count": 0,
         }
     
     try:
         started = datetime.now()
         with engine.connect() as conn:
-            result = conn.execute(text("""
+            result = conn.execute(text(f"""
                 SELECT 
                     (SELECT MAX(run_date) FROM control.etl_log 
                      WHERE right(status, 3) = :success_suffix OR status = :legacy_success),
                     MAX(quarter_end),
                     COUNT(*)
-                FROM analytics.mv_holdings_by_quarter
+                FROM {HOLDINGS_VIEW}
             """), {"success_suffix": ":OK", "legacy_success": "success"})
             row = result.fetchone()
         
@@ -211,36 +218,42 @@ def get_diagnostic_status() -> Dict[str, Any]:
         }
 
 
+def demo_kpi_metrics(reason: str) -> Dict[str, Any]:
+    return {
+        "total_aum_sek": sum(h["market_value_sek"] for h in MOCK_HOLDINGS),
+        "active_funds": len(set(h["fund_name"] for h in MOCK_HOLDINGS)),
+        "missing_market_values": 0,
+        "is_demo": True,
+        "demo_reason": reason,
+    }
+
+
 def get_kpi_metrics() -> Dict[str, Any]:
     if not DB_CONNECTED:
-        return {
-            "total_aum_sek": sum(h["market_value_sek"] for h in MOCK_HOLDINGS),
-            "active_funds": len(set(h["fund_name"] for h in MOCK_HOLDINGS)),
-            "data_quality_score": 99.8,
-        }
+        return demo_kpi_metrics(DEMO_DB_UNAVAILABLE)
     
     try:
         with engine.connect() as conn:
-            result = conn.execute(text("""
-                SELECT SUM(market_value_sek), COUNT(DISTINCT fund_name)
-                FROM analytics.mv_holdings_by_quarter
-                WHERE quarter_end = (SELECT MAX(quarter_end) FROM analytics.mv_holdings_by_quarter)
+            result = conn.execute(text(f"""
+                SELECT SUM(market_value_sek),
+                       COUNT(DISTINCT fund_name),
+                       COUNT(*) FILTER (WHERE market_value_sek IS NULL)
+                FROM {HOLDINGS_VIEW}
+                WHERE quarter_end = (SELECT MAX(quarter_end) FROM {HOLDINGS_VIEW})
             """))
             row = result.fetchone()
             if row:
                 return {
-                    "total_aum_sek": row[0] or 0,
+                    "total_aum_sek": row[0],
                     "active_funds": row[1] or 0,
-                    "data_quality_score": 99.8,
+                    "missing_market_values": row[2] or 0,
+                    "is_demo": False,
+                    "demo_reason": None,
                 }
     except Exception as e:
         logger.warning(f"Failed to fetch KPI metrics: {e}")
     
-    return {
-        "total_aum_sek": sum(h["market_value_sek"] for h in MOCK_HOLDINGS),
-        "active_funds": len(set(h["fund_name"] for h in MOCK_HOLDINGS)),
-        "data_quality_score": 99.8,
-    }
+    return demo_kpi_metrics(DEMO_QUERY_FAILED)
 
 
 def get_ingestion_status() -> Dict[str, Any]:
@@ -392,9 +405,9 @@ def get_available_quarters() -> List[Dict[str, Any]]:
         return []
     try:
         with engine.connect() as conn:
-            dates = conn.execute(text("""
+            dates = conn.execute(text(f"""
                 SELECT DISTINCT quarter_end
-                FROM analytics.mv_holdings_by_quarter
+                FROM {HOLDINGS_VIEW}
                 WHERE quarter_end IS NOT NULL
                 ORDER BY quarter_end
             """)).scalars().all()
@@ -421,12 +434,12 @@ def get_quarter_comparison(
 
     try:
         with engine.connect() as conn:
-            result = conn.execute(text("""
+            result = conn.execute(text(f"""
                 WITH previous_snapshot AS (
                     SELECT fund_name, isin, security_name,
                            SUM(market_value_sek) AS market_value_sek,
                            SUM(portfolio_weight) AS portfolio_weight
-                    FROM analytics.mv_holdings_by_quarter
+                    FROM {HOLDINGS_VIEW}
                     WHERE quarter_end = :previous_date
                     GROUP BY fund_name, isin, security_name
                 ),
@@ -434,7 +447,7 @@ def get_quarter_comparison(
                     SELECT fund_name, isin, security_name,
                            SUM(market_value_sek) AS market_value_sek,
                            SUM(portfolio_weight) AS portfolio_weight
-                    FROM analytics.mv_holdings_by_quarter
+                    FROM {HOLDINGS_VIEW}
                     WHERE quarter_end = :current_date
                     GROUP BY fund_name, isin, security_name
                 )
@@ -491,8 +504,8 @@ def get_quarter_comparison(
         else:
             status = "Oförändrad position"
 
-        previous_value = row["previous_market_value_sek"] or 0
-        current_value = row["current_market_value_sek"] or 0
+        previous_value = row["previous_market_value_sek"] if row["previous_exists"] else 0
+        current_value = row["current_market_value_sek"] if row["current_exists"] else 0
         comparisons.append({
             "fund_name": row["fund_name"],
             "isin": row["isin"],
@@ -502,43 +515,50 @@ def get_quarter_comparison(
             "weight_change": current_weight - previous_weight if (
                 previous_weight is not None and current_weight is not None
             ) else None,
-            "market_value_change_sek": current_value - previous_value,
+            "market_value_change_sek": current_value - previous_value if (
+                previous_value is not None and current_value is not None
+            ) else None,
             "status": status,
         })
     return {"items": comparisons, "total_count": total_count}
 
 
-def search_holdings(query: str = "", limit: int = 100) -> List[Dict[str, Any]]:
+def mock_search_results(query: str, limit: int) -> List[Dict[str, Any]]:
+    q_lower = query.lower().strip()
+    holdings = [
+        h for h in MOCK_HOLDINGS
+        if not q_lower
+        or q_lower in h["isin"].lower()
+        or q_lower in h["fund_name"].lower()
+        or q_lower in h["security_name"].lower()
+    ][:limit]
+    return [
+        {
+            **holding,
+            **audit_metadata_for_record(None, None, None),
+        }
+        for holding in holdings
+    ]
+
+
+def search_holdings(query: str = "", limit: int = 100) -> Tuple[List[Dict[str, Any]], str | None]:
+    """Return matching holdings and the reason demo data was used (None for live data)."""
     if not DB_CONNECTED:
-        if not query.strip():
-            holdings = MOCK_HOLDINGS[:limit]
-        else:
-            q_lower = query.lower().strip()
-            holdings = [
-                h for h in MOCK_HOLDINGS
-                if q_lower in h["isin"].lower() or q_lower in h["fund_name"].lower() or q_lower in h["security_name"].lower()
-            ][:limit]
-        return [
-            {
-                **holding,
-                **audit_metadata_for_record(None, None, None),
-            }
-            for holding in holdings
-        ]
+        return mock_search_results(query, limit), DEMO_DB_UNAVAILABLE
     
     try:
         with engine.connect() as conn:
-            result = conn.execute(text("""
+            result = conn.execute(text(f"""
                 SELECT holdings.isin, holdings.fund_name, holdings.security_name,
                        holdings.market_value_sek, holdings.portfolio_weight, holdings.qoq_delta,
                        holdings.quarter_end, ingestion.file_url, ingestion.local_path
-                FROM analytics.mv_holdings_by_quarter AS holdings
+                FROM {HOLDINGS_VIEW} AS holdings
                 LEFT JOIN control.ingested_files AS ingestion
                   ON ingestion.quarter_id =
                      EXTRACT(YEAR FROM holdings.quarter_end)::INTEGER::TEXT
                      || 'Q' || EXTRACT(QUARTER FROM holdings.quarter_end)::INTEGER::TEXT
                 WHERE holdings.quarter_end = (
-                    SELECT MAX(quarter_end) FROM analytics.mv_holdings_by_quarter
+                    SELECT MAX(quarter_end) FROM {HOLDINGS_VIEW}
                 )
                   AND (
                     :q = ''
@@ -546,7 +566,7 @@ def search_holdings(query: str = "", limit: int = 100) -> List[Dict[str, Any]]:
                     OR holdings.fund_name ILIKE :pattern
                     OR holdings.security_name ILIKE :pattern
                   )
-                ORDER BY holdings.market_value_sek DESC
+                ORDER BY holdings.market_value_sek DESC NULLS LAST
                 LIMIT :limit
             """), {
                 "q": query.strip(),
@@ -569,27 +589,25 @@ def search_holdings(query: str = "", limit: int = 100) -> List[Dict[str, Any]]:
                     ),
                 }
                 for row in rows
-            ]
+            ], None
     except Exception as e:
         logger.error(f"Search query failed: {e}")
-        if not query.strip():
-            return MOCK_HOLDINGS[:limit]
-        q_lower = query.lower().strip()
-        return [
-            h for h in MOCK_HOLDINGS
-            if q_lower in h["isin"].lower() or q_lower in h["fund_name"].lower() or q_lower in h["security_name"].lower()
-        ][:limit]
+        return mock_search_results(query, limit), DEMO_QUERY_FAILED
 
 
 @app.get("/", response_class=HTMLResponse)
 async def index():
     template = jinja_env.get_template("index.html")
     diagnostics = get_diagnostic_status()
+    kpis = get_kpi_metrics()
+    holdings, holdings_demo_reason = search_holdings()
     return template.render(
         diagnostics=diagnostics,
         snapshot=get_latest_snapshot_context(diagnostics),
-        kpis=get_kpi_metrics(),
-        holdings=search_holdings(),
+        kpis=kpis,
+        holdings=holdings,
+        holdings_demo_reason=holdings_demo_reason,
+        demo_reason=kpis["demo_reason"] or holdings_demo_reason,
         query="",
     )
 
@@ -670,9 +688,9 @@ async def search(
     limit: int = Query(100, ge=10, le=250)
 ):
     query = q or search or ""
-    results = search_holdings(query, limit=limit)
+    results, demo_reason = search_holdings(query, limit=limit)
     template = jinja_env.get_template("table_rows.html")
-    return template.render(holdings=results)
+    return template.render(holdings=results, holdings_demo_reason=demo_reason)
 
 
 @app.get("/api/diagnostics")

@@ -1,0 +1,16 @@
+name: fondinsyn
+version: "0.1.0"
+config-version: 2
+profile: fondinsyn
+
+model-paths: ["models"]
+test-paths: ["tests"]
+
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  fondinsyn:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: view

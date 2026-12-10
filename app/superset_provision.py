@@ -64,6 +64,8 @@ DASHBOARD_DESCRIPTION = (
 
 def execute_view_definitions(database) -> None:
     sql_path = Path(__file__).with_name("fondinsyn_superset_views.sql")
+    if not sql_path.exists():
+        sql_path = Path(__file__).resolve().parent / "database" / "db" / "superset_views.sql"
     statements = [statement.strip() for statement in sql_path.read_text().split(";")]
     with database.get_sqla_engine() as engine:
         with engine.begin() as connection:
@@ -209,17 +211,18 @@ def provision() -> None:
 
     execute_view_definitions(database)
 
+    target_schema = "analytics_dbt"
     datasets = {}
     for key, table_name in VIEW_DATASETS.items():
         dataset = (
             db.session.query(SqlaTable)
-            .filter_by(database_id=database.id, schema="analytics", table_name=table_name)
+            .filter_by(database_id=database.id, schema=target_schema, table_name=table_name)
             .one_or_none()
         )
         if dataset is None:
             dataset = SqlaTable(
                 database_id=database.id,
-                schema="analytics",
+                schema=target_schema,
                 table_name=table_name,
             )
             db.session.add(dataset)

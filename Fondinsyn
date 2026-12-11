@@ -12,5 +12,6 @@ else
     exit 1
 fi
 
+PORT="${DASHBOARD_PORT:-8001}"
 cd "$PROJECT_ROOT"
-exec "$PYTHON" -m app.dashboard_main "$@"
+exec "$PYTHON" -m uvicorn app.dashboard_main:app --host 127.0.0.1 --port "$PORT" "$@"

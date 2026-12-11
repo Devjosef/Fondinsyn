@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fondinsyn — Swedish Fund Holdings &amp; Data Pipeline</title>
+  <title>Fondinsyn — Swedish Fund Holdings Pipeline &amp; Documentation</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -16,7 +16,7 @@
       --accent-soft: rgba(56, 189, 248, 0.14);
     }
 
-    * {
+    *, *::before, *::after {
       box-sizing: border-box;
     }
 
@@ -40,14 +40,17 @@
     }
 
     .container {
-      max-width: 960px;
+      max-width: 980px;
       margin: 0 auto;
       padding: 0 1.25rem;
     }
 
     header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
       border-bottom: 1px solid var(--border);
-      background: rgba(2, 6, 23, 0.85);
+      background: rgba(2, 6, 23, 0.88);
       backdrop-filter: blur(8px);
     }
 
@@ -67,12 +70,13 @@
 
     .nav-links {
       display: flex;
-      gap: 1.25rem;
-      font-size: 0.925rem;
+      flex-wrap: wrap;
+      gap: 1.15rem;
+      font-size: 0.9rem;
     }
 
     main {
-      padding: 3.5rem 0 4.5rem;
+      padding: 3.25rem 0 4.5rem;
     }
 
     .badge {
@@ -89,29 +93,29 @@
 
     h1 {
       margin: 0.9rem 0 0.75rem;
-      font-size: clamp(2rem, 4vw, 2.75rem);
-      line-height: 1.15;
+      font-size: clamp(2.1rem, 4vw, 2.85rem);
+      line-height: 1.12;
       letter-spacing: -0.025em;
     }
 
     .lead {
-      max-width: 64ch;
-      margin: 0 0 1.75rem;
+      max-width: 66ch;
+      margin: 0 0 1.6rem;
       color: #cbd5e1;
-      font-size: 1.075rem;
+      font-size: 1.08rem;
     }
 
     .actions {
       display: flex;
       flex-wrap: wrap;
       gap: 0.85rem;
-      margin-bottom: 2.5rem;
+      margin-bottom: 2.25rem;
     }
 
     .btn {
       display: inline-flex;
       align-items: center;
-      padding: 0.7rem 1.15rem;
+      padding: 0.75rem 1.2rem;
       border-radius: 0.5rem;
       font-weight: 600;
       font-size: 0.95rem;
@@ -139,52 +143,71 @@
       border-color: rgba(56, 189, 248, 0.5);
     }
 
-    .grid {
+    .stats {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 1.1rem;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 0.9rem;
       margin-bottom: 2.5rem;
     }
 
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 0.75rem;
-      padding: 1.25rem;
-    }
-
-    .card h2 {
-      margin: 0 0 0.45rem;
-      font-size: 1.05rem;
-    }
-
-    .card p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.925rem;
-    }
-
-    .panel {
+    .stat {
       background: var(--surface-alt);
       border: 1px solid var(--border);
       border-radius: 0.75rem;
-      padding: 1.35rem;
-      margin-bottom: 1.5rem;
+      padding: 1rem 1.15rem;
     }
 
-    .panel h2 {
-      margin: 0 0 0.5rem;
-      font-size: 1.15rem;
+    .stat-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--text);
     }
 
-    .panel p {
+    .stat-label {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 0.2rem;
+    }
+
+    section.doc-section {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 1.4rem;
+      margin-bottom: 1.35rem;
+    }
+
+    section.doc-section h2 {
+      margin: 0 0 0.55rem;
+      font-size: 1.18rem;
+    }
+
+    section.doc-section h3 {
+      margin: 1rem 0 0.35rem;
+      font-size: 1rem;
+      color: #e2e8f0;
+    }
+
+    section.doc-section p {
       margin: 0 0 0.75rem;
       color: #cbd5e1;
       font-size: 0.95rem;
     }
 
-    .panel p:last-child {
+    section.doc-section p:last-child {
       margin-bottom: 0;
+    }
+
+    ul.doc-list {
+      margin: 0.35rem 0 0.75rem;
+      padding-left: 1.25rem;
+      color: #cbd5e1;
+      font-size: 0.94rem;
+    }
+
+    ul.doc-list li {
+      margin-bottom: 0.4rem;
     }
 
     code {
@@ -208,73 +231,129 @@
   <header>
     <div class="container nav">
       <a class="brand" href="./">Fondinsyn</a>
-      <nav class="nav-links" aria-label="Primary navigation">
-        <a href="#architecture">Architecture</a>
-        <a href="#demo">Live Demo</a>
+      <nav class="nav-links" aria-label="Documentation navigation">
+        <a href="https://josefr.dev/projects/fi/" target="_blank" rel="noopener noreferrer">Watch Video Walkthrough</a>
+        <a href="#governance">Governance</a>
+        <a href="#gdpr">GDPR &amp; Public Data</a>
+        <a href="#etl-architecture">ETL &amp; Scale</a>
         <a href="https://github.com/joseffsdev/index-funds-etlMaster" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </div>
   </header>
 
   <main class="container">
-    <span class="badge">Finansinspektionen Quarterly Fund Holdings</span>
+    <span class="badge">Finansinspektionen Quarterly Fund Holdings · Technical Documentation</span>
     <h1>Fondinsyn</h1>
     <p class="lead">
-      End-to-end data engineering project ingesting quarterly fund holdings from Finansinspektionen,
-      transforming snapshots with dbt and PostgreSQL, and serving a FastAPI + Jinja2/HTMX web dashboard.
+      End-to-end data engineering project that ingests quarterly Swedish fund holding archives from
+      Finansinspektionen, transforms multi-quarter snapshots in PostgreSQL with dbt, and serves a searchable,
+      comparable holdings dashboard. Watch the live-database walkthrough and comparison video on
+      <a href="https://josefr.dev/projects/fi/" target="_blank" rel="noopener noreferrer">josefr.dev/projects/fi/</a>.
     </p>
 
     <div class="actions">
-      <a class="btn btn-primary" href="https://your-render-app-url.onrender.com" target="_blank" rel="noopener noreferrer">
-        Open Live Dashboard
+      <a class="btn btn-primary" href="https://josefr.dev/projects/fi/" target="_blank" rel="noopener noreferrer">
+        Watch Walkthrough &amp; Comparison Video
       </a>
       <a class="btn btn-secondary" href="https://github.com/joseffsdev/index-funds-etlMaster" target="_blank" rel="noopener noreferrer">
         View Source on GitHub
       </a>
     </div>
 
-    <div id="architecture" class="grid">
-      <article class="card">
-        <h2>Web Application</h2>
-        <p>
-          FastAPI (<code>app.dashboard_main</code>) serving server-rendered Jinja2 templates and HTMX live search
-          (<code>/</code>, <code>/datastatus</code>, <code>/compare</code>, and <code>/api/search</code>).
-        </p>
-      </article>
-      <article class="card">
-        <h2>Warehouse &amp; Analytics</h2>
-        <p>
-          PostgreSQL schemas with dbt models (such as <code>analytics_dbt.mv_holdings_by_quarter</code>) and
-          ingestion tracking in <code>control.ingested_files</code>.
-        </p>
-      </article>
-      <article class="card">
-        <h2>Orchestration &amp; IaC</h2>
-        <p>
-          Airflow pipelines, dbt transformations, Docker/Compose, and Terraform definitions kept in the repository
-          for single-command local runs.
-        </p>
-      </article>
+    <div class="stats" aria-label="Verified dataset metrics">
+      <div class="stat">
+        <div class="stat-value">2,979,488</div>
+        <div class="stat-label">Analytical holding rows in PostgreSQL</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">32 Quarters</div>
+        <div class="stat-label">2018Q4 (2018-12-31) to 2026Q3 (2026-09-30)</div>
+      </div>
+      <div class="stat">
+        <div class="stat-value">ETL · dbt · FastAPI</div>
+        <div class="stat-label">PostgreSQL, dbt tests &amp; views, Docker</div>
+      </div>
     </div>
 
-    <section id="demo" class="panel">
-      <h2>Live Demo &amp; Hosting Notes</h2>
+    <section id="governance" class="doc-section">
+      <h2>Data Governance &amp; Honest Status Reporting</h2>
       <p>
-        This GitHub Pages site is a static project overview. The interactive FastAPI dashboard runs separately on
-        web hosting (such as Render), where free instances may spin down when idle and take a moment to wake up
-        on first request.
+        Fondinsyn separates what is verified in the analytical warehouse from what is recorded in operational control
+        tables so status views never overstate telemetry or fabricate timestamps.
+      </p>
+      <ul class="doc-list">
+        <li>
+          <strong>Analytical layer vs. control metadata:</strong> The analytical layer holds <code>2,979,488</code> rows
+          across <code>32</code> quarters (<code>2018Q4</code> / <code>2018-12-31</code> through <code>2026Q3</code> /
+          <code>2026-09-30</code> in <code>analytics_dbt.mv_holdings_by_quarter</code>), while ingestion state is tracked
+          in <code>control.ingested_files</code> (<code>PENDING</code>, <code>IN_PROGRESS</code>, <code>COMPLETED</code>,
+          <code>FAILED</code>) via <code>control.sp_upsert_ingestion_state</code>.
+        </li>
+        <li>
+          <strong>Why unlogged sub-steps stay explicit:</strong> Separate timestamps for archive download and database
+          refresh are not recorded individually, and a database instance can hold analytical rows even when control
+          rows are in <code>PENDING</code> state without start or completion timestamps. Rather than guessing or
+          backfilling times, unrecorded sub-steps are explicitly surfaced as not separately recorded.
+        </li>
+        <li>
+          <strong>Source provenance:</strong> Quarters link back to Finansinspektionen source archives and parsed
+          publication dates (for example, <code>2026Q3</code> reporting date <code>2026-09-30</code>, published
+          <code>2026-12-03</code>) so figures can be traced to the original public release.
+        </li>
+      </ul>
+    </section>
+
+    <section id="gdpr" class="doc-section">
+      <h2>GDPR &amp; Public-Data Boundaries</h2>
+      <p>
+        The pipeline processes publicly disclosed institutional fund holding data from Finansinspektionen—such as
+        fund names, security names, ISINs, market values in SEK, portfolio weights, and quarter-end dates—rather
+        than personal data or private user accounts.
       </p>
       <p>
-        If a database is not attached or reachable, the home/search view automatically falls back to built-in
-        sample/demo holdings data with a clear demo banner, while heavy Airflow/dbt runs stay in the repo for
-        local one-command startup.
+        Keeping ingestion scoped strictly to public regulatory filings and analytical fields follows data-minimisation
+        principles and avoids collecting unnecessary personal identifiers. The project is an independent analytical
+        tool using public data from Finansinspektionen and does not provide financial or investment advice.
+      </p>
+    </section>
+
+    <section id="etl-architecture" class="doc-section">
+      <h2>Extraction, Loading, Transformation &amp; Scaling Architecture</h2>
+      <h3>Extraction &amp; Loading</h3>
+      <p>
+        Quarterly archive ingestion is coordinated through <code>fetch_fi_data.py</code> and
+        <code>run_pipeline.py</code>, recording lifecycle state, retry counts (<code>retry_count &lt; 3</code>), and
+        extraction metrics (<code>files_downloaded</code>, <code>holdings_extracted</code>,
+        <code>xml_parse_errors</code>) in <code>control.ingested_files</code>.
+      </p>
+
+      <h3>Transformation &amp; Data Quality</h3>
+      <p>
+        Raw tables (<code>raw.funds</code>, <code>raw.assets</code>, <code>raw.holdings</code>,
+        <code>raw.holding_lines</code>) flow into staging models (<code>stg_holdings</code>, <code>stg_funds</code>,
+        <code>stg_assets</code>), dbt tests (uniqueness of holding grain, calendar quarter-end validation, latest-quarter
+        market-value checks, and <code>not_null</code> / <code>unique</code> constraints), and the materialized view
+        <code>mv_holdings_by_quarter</code> along with summary views.
+      </p>
+
+      <h3>Scaling for ~3 Million Rows &amp; Local/Container Execution</h3>
+      <p>
+        Recomputing multi-quarter joins across nearly three million rows on every dashboard request would be slow.
+        Fondinsyn pre-materializes <code>mv_holdings_by_quarter</code>, creates B-tree indexes on key lookup and
+        filter columns (<code>idx_mv_holdings_unique_key</code>, <code>idx_mv_holdings_fund_id</code>,
+        <code>idx_mv_holdings_asset_id</code>, <code>idx_mv_holdings_date</code>, <code>idx_mv_holdings_sector</code>),
+        uses SQLAlchemy connection pooling (<code>pool_size=5</code>, <code>max_overflow=10</code>,
+        <code>pool_pre_ping=True</code>), and supports configurable local ports (<code>DASHBOARD_PORT</code>) when
+        containerized services already occupy default ports.
       </p>
     </section>
   </main>
 
   <footer>
     <div class="container">
-      Independent project using publicly available data from Finansinspektionen. Not affiliated with or endorsed by Finansinspektionen.
+      Independent project built on publicly available data from Finansinspektionen. Not affiliated with or endorsed by
+      Finansinspektionen. Walkthrough &amp; demo hub:
+      <a href="https://josefr.dev/projects/fi/" target="_blank" rel="noopener noreferrer">josefr.dev/projects/fi/</a>.
     </div>
   </footer>
 </body>

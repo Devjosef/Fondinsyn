@@ -41,41 +41,41 @@
     </div>
   </header>
   <main class="container">
-    <h1>Data Governance &amp; Honest Status Reporting</h1>
+    <h1>Data Governance &amp; Status Transparency</h1>
     <p class="lead">
-      Telemetry is only useful when it reflects reality. In messy real-world pipelines, faking completeness or
-      backfilling timestamps destroys trust faster than admitting a gap.
+      A practical approach to reporting what the system knows—and what it does not record—so status pages
+      stay accurate as data evolves.
     </p>
     <section class="panel">
-      <h2>1. Analytical Rows vs. Control Metadata</h2>
+      <h2>Analytical Warehouse vs. Control Metadata</h2>
       <p>
-        The warehouse holds <code>2,979,488</code> rows across <code>32</code> quarters (<code>2018Q4</code> /
-        <code>2018-12-31</code> through <code>2026Q3</code> / <code>2026-09-30</code> in
-        <code>analytics_dbt.mv_holdings_by_quarter</code>), while ingestion state is tracked in
+        The analytical layer holds <code>2,979,488</code> rows across <code>32</code> quarters
+        (<code>2018Q4</code> / <code>2018-12-31</code> through <code>2026Q3</code> / <code>2026-09-30</code> in
+        <code>analytics_dbt.mv_holdings_by_quarter</code>), while ingestion tracking lives in
         <code>control.ingested_files</code> (<code>PENDING</code>, <code>IN_PROGRESS</code>, <code>COMPLETED</code>,
         <code>FAILED</code>) via <code>control.sp_upsert_ingestion_state</code>.
       </p>
       <p>
-        Those two layers do not always agree on a single snapshot: a database instance can hold populated
-        analytical rows even when control rows sit in <code>PENDING</code> without start or completion timestamps.
-        Surfacing both layers separately avoids pretending the control table is a complete audit log of every
-        historical load.
+        Keeping those layers distinct makes sense in practice: a database instance can hold populated holding rows
+        even when control records sit in <code>PENDING</code> without start or completion timestamps. Reporting both
+        clearly prevents an incomplete control log from hiding real analytical data, or making partial runs look
+        more uniform than they are.
       </p>
     </section>
     <section class="panel">
-      <h2>2. Why Unrecorded Sub-Steps Are Not Invented</h2>
+      <h2>Leaving Unlogged Sub-Steps Explicit</h2>
       <p>
-        Separate timestamps for archive download and database refresh are not recorded individually in the status
-        view. Rather than guessing or synthesizing timestamps to make a table look fuller, unrecorded sub-steps
-        are explicitly marked as not separately recorded.
+        Separate timestamps for archive download and database update are not recorded individually in the status
+        view. When a detail is not captured, marking it as not separately recorded is simpler and more reliable
+        than guessing or backfilling times.
       </p>
     </section>
     <section class="panel">
-      <h2>3. Traceability to Finansinspektionen</h2>
+      <h2>Source Provenance</h2>
       <p>
-        Each quarter links back to Finansinspektionen source archives and parsed release dates (for example,
-        <code>2026Q3</code> reporting date <code>2026-09-30</code>, published <code>2026-12-03</code>) so any
-        holding figure can be checked against the original public archive.
+        Each quarter links back to Finansinspektionen source files and release dates (for example,
+        <code>2026Q3</code> covering <code>2026-09-30</code>, published <code>2026-12-03</code>), making it
+        straightforward to check numbers against the original public archive.
       </p>
     </section>
   </main>

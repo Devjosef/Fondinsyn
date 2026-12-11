@@ -41,43 +41,43 @@
     </div>
   </header>
   <main class="container">
-    <h1>Extraction, Loading, Transformation &amp; Scale Architecture</h1>
+    <h1>Extraction, Loading, Transformation &amp; Scale</h1>
     <p class="lead">
-      How quarterly archives move into PostgreSQL and stay fast across <code>2,979,488</code> rows and
-      <code>32</code> quarters (<code>2018Q4</code>–<code>2026Q3</code>) without fighting local port collisions.
+      Notes on moving quarterly archives into PostgreSQL and keeping queries responsive across
+      <code>2,979,488</code> rows and <code>32</code> quarters (<code>2018Q4</code>–<code>2026Q3</code>).
     </p>
     <section class="panel">
       <h2>Extraction &amp; Loading</h2>
       <p>
-        <code>fetch_fi_data.py</code> and <code>run_pipeline.py</code> coordinate quarterly archive ingestion,
+        <code>fetch_fi_data.py</code> and <code>run_pipeline.py</code> handle quarterly archive ingestion,
         track lifecycle states and retries (<code>retry_count &lt; 3</code>) in <code>control.ingested_files</code>,
         and record extraction metrics (<code>files_downloaded</code>, <code>holdings_extracted</code>,
         <code>xml_parse_errors</code>).
       </p>
     </section>
     <section class="panel">
-      <h2>Transformation &amp; dbt Testing</h2>
+      <h2>Transformation &amp; dbt Checks</h2>
       <p>
         Raw tables (<code>raw.funds</code>, <code>raw.assets</code>, <code>raw.holdings</code>,
-        <code>raw.holding_lines</code>) flow into staging models (<code>stg_holdings</code>, <code>stg_funds</code>,
-        <code>stg_assets</code>), dbt tests (holding grain uniqueness, calendar quarter-end checks, latest-quarter
-        market-value assertions, and <code>not_null</code> / <code>unique</code> tests), and the materialized view
-        <code>mv_holdings_by_quarter</code> alongside summary views.
+        <code>raw.holding_lines</code>) shape into staging models (<code>stg_holdings</code>, <code>stg_funds</code>,
+        <code>stg_assets</code>), pass through <code>dbt</code> tests (grain uniqueness, calendar quarter-end
+        checks, latest-quarter market-value checks, and <code>not_null</code> / <code>unique</code> constraints),
+        and materialize into <code>mv_holdings_by_quarter</code> alongside summary views.
       </p>
     </section>
     <section class="panel">
-      <h2>Scaling for ~3 Million Rows &amp; Runtime Isolation</h2>
+      <h2>Scaling for ~3 Million Rows &amp; Port Isolation</h2>
       <p>
-        Recomputing multi-quarter joins across nearly three million rows on every request is slow and wasteful.
-        <code>mv_holdings_by_quarter</code> pre-materializes the joined snapshot, supported by B-tree indexes
+        Running multi-quarter joins across nearly three million rows on every request adds avoidable latency.
+        Pre-materializing <code>mv_holdings_by_quarter</code>, adding B-tree indexes
         (<code>idx_mv_holdings_unique_key</code>, <code>idx_mv_holdings_fund_id</code>,
-        <code>idx_mv_holdings_asset_id</code>, <code>idx_mv_holdings_date</code>, <code>idx_mv_holdings_sector</code>)
-        and SQLAlchemy connection pooling (<code>pool_size=5</code>, <code>max_overflow=10</code>,
-        <code>pool_pre_ping=True</code>).
+        <code>idx_mv_holdings_asset_id</code>, <code>idx_mv_holdings_date</code>, <code>idx_mv_holdings_sector</code>),
+        and configuring SQLAlchemy connection pooling (<code>pool_size=5</code>, <code>max_overflow=10</code>,
+        <code>pool_pre_ping=True</code>) keep interactive queries responsive.
       </p>
       <p>
-        In local development, when Docker containers already occupy standard ports, running <code>./Fondinsyn</code>
-        with a configurable <code>DASHBOARD_PORT</code> isolates the dashboard process without port conflicts.
+        When running locally alongside Docker containers that already use standard ports, setting
+        <code>DASHBOARD_PORT</code> lets <code>./Fondinsyn</code> run cleanly without port collisions.
       </p>
     </section>
   </main>

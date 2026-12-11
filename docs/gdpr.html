@@ -40,24 +40,25 @@
     </div>
   </header>
   <main class="container">
-    <h1>GDPR &amp; Public-Data Boundaries</h1>
+    <h1>GDPR &amp; Public-Data Scope</h1>
     <p class="lead">
-      Good data engineering starts by deciding what data you never need to collect in the first place.
+      How data boundaries are kept clean by working with public regulatory disclosures and collecting only what
+      the analysis needs.
     </p>
     <section class="panel">
-      <h2>Public Regulatory Disclosures, Not Personal Profiles</h2>
+      <h2>Public Disclosures Rather Than Personal Data</h2>
       <p>
-        Fondinsyn ingests publicly released quarterly fund holding disclosures from Finansinspektionen—fund
-        names, security names, ISINs, market values in SEK, portfolio weights, and quarter-end dates. It is not
-        built around personal data, investor accounts, or behavioral profiling.
+        Fondinsyn works with publicly released quarterly fund holding data from Finansinspektionen—such as fund
+        names, security names, ISINs, market values in SEK, portfolio weights, and quarter-end dates. It does not
+        collect personal profiles, private account records, or visitor tracking data.
       </p>
     </section>
     <section class="panel">
-      <h2>Data Minimization &amp; Analytical Purpose</h2>
+      <h2>Data Minimization &amp; Intended Use</h2>
       <p>
-        Keeping ingestion strictly scoped to public holding fields required for historical comparison enforces
-        data minimization and avoids extraneous metadata. The application is an independent analytical project
-        using public data from Finansinspektionen and does not provide investment or financial advice.
+        Focusing on public holding attributes keeps the pipeline lean and aligned with data minimization. This is
+        an independent project using public data from Finansinspektionen for exploration and comparison, not
+        financial or investment advice.
       </p>
     </section>
   </main>

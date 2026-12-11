@@ -59,7 +59,7 @@
     <span class="badge">Finansinspektionen Quarterly Fund Holdings</span>
     <h1>Fondinsyn</h1>
     <p class="lead">
-      Data pipeline and web application built to ingest quarterly Swedish fund holding archives from
+      End-to-end data pipeline and web application built to ingest quarterly Swedish fund holding archives from
       Finansinspektionen, transform multi-quarter snapshots in PostgreSQL with dbt, and let users search and
       compare holdings across 32 quarters. Watch the live-database walkthrough and comparison video on
       <a href="https://josefr.dev/projects/fi/" target="_blank" rel="noopener noreferrer">josefr.dev/projects/fi/</a>.
@@ -117,12 +117,12 @@
     </div>
 
     <section class="panel">
-      <h2>Engineering Philosophy: Truth Over Polish</h2>
+      <h2>How I Approach Building This</h2>
       <p>
-        Anyone can generate a clean-looking dashboard wrapper; real systems engineering shows up when telemetry is
-        incomplete, port conflicts collide with running containers, or nearly three million rows need deterministic
-        queries. Each linked page documents what is actually recorded, what is not, and why the architecture is
-        built that way.
+        A clean interface is only part of a data system. What matters long-term is how it behaves when telemetry
+        is partial, local ports overlap with running containers, or queries run across nearly three million rows.
+        These notes walk through how the pipeline is put together, what is explicitly logged versus left unstated,
+        and the trade-offs behind each choice.
       </p>
     </section>
   </main>

@@ -149,7 +149,7 @@
                                 {{ ("%.2f%%"|format(item.current_weight)).replace(".", ",") if item.current_weight is not none else "—" }}
                             </td>
                             <td class="mono-number whitespace-nowrap px-4 py-3 text-right">
-                                {{ "{:+,.0f}".format(item.market_value_change_sek).replace(",", " ") }}
+                                {{ "{:+,.0f}".format(item.market_value_change_sek).replace(",", " ") if item.market_value_change_sek is not none else "—" }}
                             </td>
                             <td class="mono-number whitespace-nowrap px-4 py-3 text-right">
                                 {{ ("%+.4f"|format(item.weight_change)).replace(".", ",") if item.weight_change is not none else "—" }}

@@ -130,6 +130,7 @@
     </header>
 
     <main class="flex-1 px-4 py-10 max-w-7xl mx-auto w-full space-y-8">
+        {% include 'demo_banner.html' %}
         
         <div class="flex flex-col gap-5 border-b border-slate-700/80 pb-7 xl:flex-row xl:items-end xl:justify-between">
             <div>
@@ -171,15 +172,20 @@
             <div class="terminal-card p-6">
                 <div class="mb-3 flex items-center justify-between gap-4 text-sm font-medium text-slate-300">
                     <span>Rapporterat marknadsvärde</span>
-                    <span class="text-sky-300 font-mono text-[10px] font-bold">SEK</span>
+                    <span class="text-sky-300 font-mono text-[10px] font-bold">{% if kpis.is_demo %}DEMODATA · {% endif %}SEK</span>
                 </div>
                 <div class="text-3xl font-bold text-white mono-number tracking-tight">
-                    {{ "{:,.2f}".format(kpis.total_aum_sek / 1_000_000).replace(",", " ").replace(".", ",") }}<span class="ml-1 text-base font-normal text-sky-300">mn</span>
+                    {% if kpis.total_aum_sek is none %}—{% else %}{{ "{:,.2f}".format(kpis.total_aum_sek / 1_000_000).replace(",", " ").replace(".", ",") }}<span class="ml-1 text-base font-normal text-sky-300">mn</span>{% endif %}
                 </div>
                 <div class="measure mt-4 flex items-start gap-2 text-sm leading-6 text-slate-400">
                     <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
                     Summerat marknadsvärde för rapporterade positioner i senaste kvartalet
                 </div>
+                {% if not kpis.is_demo and kpis.total_aum_sek is none %}
+                <p class="mt-2 text-sm text-amber-200">Marknadsvärden har inte lästs in för senaste kvartalet.</p>
+                {% elif not kpis.is_demo and kpis.missing_market_values %}
+                <p class="mt-2 text-sm text-amber-200">Ofullständigt: {{ kpis.missing_market_values }} positioner saknar marknadsvärde och ingår inte i summan.</p>
+                {% endif %}
             </div>
             
             <div class="terminal-card p-6">

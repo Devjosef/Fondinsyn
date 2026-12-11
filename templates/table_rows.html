@@ -1,3 +1,10 @@
+{% if holdings_demo_reason %}
+<tr>
+    <td colspan="6" role="alert" class="px-4 py-3 text-center text-sm font-medium text-amber-100 bg-amber-950/50">
+        Demodata — {{ holdings_demo_reason }} Raderna nedan är exempeldata och inte rapporterade av Finansinspektionen.
+    </td>
+</tr>
+{% endif %}
 {% for h in holdings %}
 <tr class="transition-colors hover:bg-slate-700/40">
     <td class="whitespace-nowrap px-4 py-4 font-mono text-xs text-slate-300">{{ h.isin or "Saknas" }}</td>
@@ -28,13 +35,13 @@
         </details>
     </td>
     <td class="whitespace-nowrap px-4 py-4 text-right font-mono text-sm text-slate-200">
-        {{ "{:,.0f}".format(h.market_value_sek).replace(",", " ") }}
+        {{ "{:,.0f}".format(h.market_value_sek).replace(",", " ") if h.market_value_sek is not none else "—" }}
     </td>
     <td class="whitespace-nowrap px-4 py-4 text-right font-mono text-sm text-slate-300">
         {{ ("%.2f"|format(h.portfolio_weight)).replace(".", ",") }}%
     </td>
-    <td class="whitespace-nowrap px-4 py-4 text-right font-mono text-sm {% if h.qoq_delta > 0 %}text-emerald-300{% elif h.qoq_delta < 0 %}text-rose-300{% else %}text-slate-400{% endif %}">
-        {{ ("%+.2f"|format(h.qoq_delta)).replace(".", ",") }}%
+    <td class="whitespace-nowrap px-4 py-4 text-right font-mono text-sm {% if h.qoq_delta is none %}text-slate-400{% elif h.qoq_delta > 0 %}text-emerald-300{% elif h.qoq_delta < 0 %}text-rose-300{% else %}text-slate-400{% endif %}">
+        {{ ("%+.2f"|format(h.qoq_delta)).replace(".", ",") + "%" if h.qoq_delta is not none else "—" }}
     </td>
 </tr>
 {% else %}

@@ -15,7 +15,7 @@ from app.docker_manager import DockerOrchestrator
 from app.etl_scripts.extract import extract_data
 from app.etl_scripts.fetch_fi_data import run_fetch_pipeline
 from app.etl_scripts.load_assets import load_assets_from_csv
-from app.etl_scripts.load_holdings import load_holdings_from_csv
+from app.etl_scripts.load_holdings import load_holdings
 from app.etl_scripts.transform import transform_data
 
 logger = logging.getLogger(__name__)
@@ -270,17 +270,59 @@ def phase_load(config: dict, metrics: PipelineMetrics) -> bool:
         csv_path = str(resolve_holdings_csv())
 
         assets_loaded = load_assets_from_csv(csv_path, config)
-        holdings_loaded = load_holdings_from_csv(csv_path, config)
-        logger.info(f"Loaded {assets_loaded} assets, {holdings_loaded} holdings")
-
-        log_pipeline_run(config, 'LOAD', 'OK', f"Loaded {assets_loaded} assets, {holdings_loaded} holdings")
-        metrics.record_phase_success(
-            'LOAD', metrics={'assets_loaded': assets_loaded, 'holdings_loaded': holdings_loaded}
+        report = load_holdings(csv_path, config)
+        summary = (
+            f"Loaded {assets_loaded} assets; funds: {report.funds_created} created, "
+            f"{report.funds_updated} updated; holdings: {report.holdings_inserted} inserted, "
+            f"{report.holdings_value_backfilled} value-backfilled, {report.holdings_skipped} skipped; "
+            f"lines: {report.lines_inserted} inserted, {report.lines_conflicting} conflicting, "
+            f"{report.lines_skipped_total} skipped"
         )
+        logger.info(summary)
+        phase_metrics = {'assets_loaded': assets_loaded, **report.as_metrics()}
+
+        if not report.reconciled:
+            unbalanced = [q.quarter for q in report.reconciliation if not q.balanced]
+            message = (
+                f"Load does not reconcile with the FI file (quarters out of balance: {unbalanced or 'none'}, "
+                f"conflicting lines: {report.lines_conflicting})"
+            )
+            log_pipeline_run(config, 'LOAD', 'RECONCILIATION_FAILED', f"{message}; {summary}")
+            metrics.record_phase_failure('LOAD', message, '', metrics=phase_metrics)
+            return False
+
+        log_pipeline_run(config, 'LOAD', 'OK', summary)
+        metrics.record_phase_success('LOAD', metrics=phase_metrics)
         return True
     except Exception as e:
         metrics.record_phase_failure('LOAD', str(e), traceback.format_exc())
         return False
+
+
+def refresh_analytics_views(config: dict) -> Tuple[int, int]:
+    views_refreshed = 0
+    with db_engine(config) as engine:
+        with engine.connect() as conn:
+            views = conn.execute(text("""
+                SELECT schemaname, matviewname
+                FROM pg_matviews
+                WHERE schemaname = 'analytics'
+                ORDER BY matviewname
+            """)).fetchall()
+
+        for schema_name, view_name in views:
+            qualified_name = '.'.join(
+                '"' + identifier.replace('"', '""') + '"'
+                for identifier in (schema_name, view_name)
+            )
+            try:
+                logger.info(f"Refreshing {qualified_name}...")
+                with engine.begin() as conn:
+                    conn.execute(text(f"REFRESH MATERIALIZED VIEW {qualified_name}"))
+                views_refreshed += 1
+            except Exception as view_err:
+                logger.error(f"Failed to refresh {qualified_name}: {view_err}")
+    return views_refreshed, len(views)
 
 
 def phase_refresh_analytics(config: dict, metrics: PipelineMetrics) -> bool:
@@ -295,35 +337,15 @@ def phase_refresh_analytics(config: dict, metrics: PipelineMetrics) -> bool:
             logger.info("Skipping analytics refresh: the idempotent load added no rows")
 
         views_refreshed = 0
-        views = []
+        views_total = 0
         if not skip_refresh:
-            with db_engine(config) as engine:
-                with engine.connect() as conn:
-                    views = conn.execute(text("""
-                        SELECT schemaname, matviewname
-                        FROM pg_matviews
-                        WHERE schemaname = 'analytics'
-                        ORDER BY matviewname
-                    """)).fetchall()
+            views_refreshed, views_total = refresh_analytics_views(config)
 
-                for schema_name, view_name in views:
-                    qualified_name = '.'.join(
-                        '"' + identifier.replace('"', '""') + '"'
-                        for identifier in (schema_name, view_name)
-                    )
-                    try:
-                        logger.info(f"Refreshing {qualified_name}...")
-                        with engine.begin() as conn:
-                            conn.execute(text(f"REFRESH MATERIALIZED VIEW {qualified_name}"))
-                        views_refreshed += 1
-                    except Exception as view_err:
-                        logger.error(f"Failed to refresh {qualified_name}: {view_err}")
-
-        if views_refreshed < len(views):
-            stats = {'views_refreshed': views_refreshed, 'views_total': len(views)}
+        if views_refreshed < views_total:
+            stats = {'views_refreshed': views_refreshed, 'views_total': views_total}
             metrics.record_phase_failure(
                 'REFRESH_ANALYTICS',
-                f"{len(views) - views_refreshed} view(s) failed to refresh",
+                f"{views_total - views_refreshed} view(s) failed to refresh",
                 '',
                 metrics=stats,
             )
@@ -332,7 +354,7 @@ def phase_refresh_analytics(config: dict, metrics: PipelineMetrics) -> bool:
         cache_cleared = sync_superset_dashboard()
         stats = {
             'views_refreshed': views_refreshed,
-            'views_total': len(views),
+            'views_total': views_total,
             'skipped': skip_refresh,
             'superset_dashboard_synced': True,
             'superset_cache_cleared': cache_cleared,
@@ -345,7 +367,7 @@ def phase_refresh_analytics(config: dict, metrics: PipelineMetrics) -> bool:
             config,
             'REFRESH_ANALYTICS',
             'OK',
-            f"Refreshed {views_refreshed}/{len(views)} materialized views; "
+            f"Refreshed {views_refreshed}/{views_total} materialized views; "
             "synchronized Fondinsyn Superset dashboard",
         )
         metrics.record_phase_success('REFRESH_ANALYTICS', metrics=stats)

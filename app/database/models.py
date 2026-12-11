@@ -1,11 +1,12 @@
 import enum
 from sqlalchemy import (
-    Column, Integer, String, Date, DateTime, ForeignKey, 
+    BigInteger, Column, Integer, String, Date, DateTime, ForeignKey,
     Numeric, Text, UniqueConstraint, Index, Enum, func
 )
 from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
+
 
 class IngestionLifecycleState(str, enum.Enum):
     PENDING = 'PENDING'
@@ -14,11 +15,14 @@ class IngestionLifecycleState(str, enum.Enum):
     FAILED = 'FAILED'
     SKIPPED = 'SKIPPED'
 
+
 class RawSchemaMixin:
     __table_args__ = {'schema': 'raw'}
 
+
 class ControlSchemaMixin:
     __table_args__ = {'schema': 'control'}
+
 
 class Fund(RawSchemaMixin, Base):
     __tablename__ = 'funds'
@@ -26,11 +30,17 @@ class Fund(RawSchemaMixin, Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     name = Column(String(255), nullable=False, unique=True)
     provider = Column(String(255), nullable=False)
+    # Filled once from FI metadata and never overwritten; NULL timestamps mark pre-migration rows.
+    fi_fund_id = Column(String(20), nullable=True)
+    fund_isin = Column(String(12), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True))
 
     holdings = relationship('Holding', back_populates='fund', cascade='all, delete-orphan')
     sector_allocations = relationship('FundSectorAllocation', back_populates='fund', cascade='all, delete-orphan')
     fund_history = relationship('FundHistory', back_populates='fund', cascade='all, delete-orphan')
     fund_performance = relationship('FundPerformance', back_populates='fund', cascade='all, delete-orphan')
+
 
 class Sector(RawSchemaMixin, Base):
     __tablename__ = 'sectors'
@@ -40,6 +50,7 @@ class Sector(RawSchemaMixin, Base):
 
     assets = relationship('Asset', back_populates='sector')
     fund_sector_allocations = relationship('FundSectorAllocation', back_populates='sector')
+
 
 class Asset(RawSchemaMixin, Base):
     __tablename__ = 'assets'
@@ -54,6 +65,7 @@ class Asset(RawSchemaMixin, Base):
     holdings = relationship('Holding', back_populates='asset')
     prices = relationship('AssetPrice', back_populates='asset')
 
+
 class Holding(RawSchemaMixin, Base):
     __tablename__ = 'holdings'
 
@@ -61,6 +73,7 @@ class Holding(RawSchemaMixin, Base):
     fund_id = Column(Integer, ForeignKey('raw.funds.id'), nullable=False)
     asset_id = Column(Integer, ForeignKey('raw.assets.id'), nullable=False)
     weight = Column(Numeric(10, 6), nullable=False)
+    market_value_sek = Column(Numeric(20, 2), nullable=True)
     date = Column(Date, nullable=False)
 
     __table_args__ = (
@@ -69,9 +82,34 @@ class Holding(RawSchemaMixin, Base):
         Index('idx_holdings_date', 'date'),
         {'schema': 'raw'},
     )
-    
+
     fund = relationship('Fund', back_populates='holdings')
     asset = relationship('Asset', back_populates='holdings')
+
+
+class HoldingLine(RawSchemaMixin, Base):
+    """Append-only raw FI lines; raw.holdings aggregates one row per instrument."""
+    __tablename__ = 'holding_lines'
+
+    id = Column(BigInteger, primary_key=True, autoincrement=True)
+    fund_id = Column(Integer, ForeignKey('raw.funds.id'), nullable=False)
+    asset_id = Column(Integer, ForeignKey('raw.assets.id'), nullable=False)
+    quarter_end = Column(Date, nullable=False)
+    line_no = Column(Integer, nullable=False)  # 1-based line index within fund/quarter FI file
+    asset_class = Column(String(60))
+    currency = Column(String(8))
+    shares = Column(Numeric(24, 6))
+    market_value_sek = Column(Numeric(20, 2))
+    weight = Column(Numeric(10, 6), nullable=False)
+    fund_aum_sek = Column(Numeric(20, 2))
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint('fund_id', 'quarter_end', 'line_no', name='uix_holding_line'),
+        Index('idx_holding_lines_instrument', 'fund_id', 'asset_id', 'quarter_end'),
+        {'schema': 'raw'},
+    )
+
 
 class FundSectorAllocation(RawSchemaMixin, Base):
     __tablename__ = 'fund_sector_allocation'
@@ -91,6 +129,7 @@ class FundSectorAllocation(RawSchemaMixin, Base):
     fund = relationship('Fund', back_populates='sector_allocations')
     sector = relationship('Sector', back_populates='fund_sector_allocations')
 
+
 class FundHistory(RawSchemaMixin, Base):
     __tablename__ = 'fund_history'
 
@@ -107,6 +146,7 @@ class FundHistory(RawSchemaMixin, Base):
 
     fund = relationship('Fund', back_populates='fund_history')
 
+
 class AssetPrice(RawSchemaMixin, Base):
     __tablename__ = 'asset_price'
 
@@ -114,7 +154,7 @@ class AssetPrice(RawSchemaMixin, Base):
     asset_id = Column(Integer, ForeignKey('raw.assets.id'), nullable=False)
     price = Column(Numeric(12, 4), nullable=False)
     date = Column(Date, nullable=False)
-    
+
     __table_args__ = (
         UniqueConstraint('asset_id', 'date', name='uix_asset_price_date'),
         Index('idx_ap_asset_id_date', 'asset_id', 'date'),
@@ -122,6 +162,7 @@ class AssetPrice(RawSchemaMixin, Base):
     )
 
     asset = relationship('Asset', back_populates='prices')
+
 
 class FundPerformance(RawSchemaMixin, Base):
     __tablename__ = 'fund_performance'
@@ -140,6 +181,7 @@ class FundPerformance(RawSchemaMixin, Base):
 
     fund = relationship('Fund', back_populates='fund_performance')
 
+
 class ETLLog(ControlSchemaMixin, Base):
     __tablename__ = 'etl_log'
 
@@ -148,37 +190,39 @@ class ETLLog(ControlSchemaMixin, Base):
     status = Column(String(50), nullable=False)
     message = Column(Text)
 
+
 class IngestedFiles(ControlSchemaMixin, Base):
     __tablename__ = 'ingested_files'
-    
+
     id = Column(Integer, primary_key=True, autoincrement=True)
     quarter_id = Column(String(10), nullable=False, unique=True)
     file_url = Column(String(512), nullable=False)
     local_path = Column(String(255))
-    
+
     lifecycle_state = Column(
         Enum(IngestionLifecycleState, native_enum=False),
         nullable=False,
         default=IngestionLifecycleState.PENDING
     )
-    
+
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     started_at = Column(DateTime(timezone=True))
     completed_at = Column(DateTime(timezone=True))
-    
+
     files_downloaded = Column(Integer, default=0)
     holdings_extracted = Column(Integer, default=0)
     xml_parse_errors = Column(Integer, default=0)
-    
+
     error_message = Column(Text)
     error_traceback = Column(Text)
     retry_count = Column(Integer, default=0)
-    
+
     __table_args__ = (
         Index('idx_ingested_files_quarter_id', 'quarter_id'),
         Index('idx_ingested_files_lifecycle_state', 'lifecycle_state'),
         {'schema': 'control'},
     )
+
 
 class SourceMetaData(ControlSchemaMixin, Base):
     __tablename__ = 'source_metadata'

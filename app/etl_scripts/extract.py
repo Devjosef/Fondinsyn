@@ -27,7 +27,9 @@ def parse_fi_holdings(xml_file: str) -> pd.DataFrame:
         
         fund_name = root.xpath('.//fi:Fond_namn/text()', namespaces=ns)
         fund_isin = root.xpath('.//fi:Fond_ISIN-kod/text()', namespaces=ns)
+        fund_institute_no = root.xpath('.//fi:Fond_institutnummer/text()', namespaces=ns)
         quarter_end = root.xpath('.//fi:Kvartalsslut/text()', namespaces=ns)
+        fund_net_assets = root.xpath('.//fi:Fondförmögenhet/text()', namespaces=ns)
         
         if not fund_name:
             return pd.DataFrame()
@@ -35,12 +37,17 @@ def parse_fi_holdings(xml_file: str) -> pd.DataFrame:
             res = element.xpath(xpath_expr, namespaces=ns)
             return res[0] if res else ''
         
-        for inst in root.xpath('.//fi:FinansielltInstrument', namespaces=ns):
+        for line_no, inst in enumerate(root.xpath('.//fi:FinansielltInstrument', namespaces=ns), start=1):
             holdings.append({
                 'quarter': Path(xml_file).parent.parent.name,
                 'fund_name': fund_name[0],
                 'fund_isin': fund_isin[0] if fund_isin else '',
+                'fund_institutnummer': fund_institute_no[0].strip() if fund_institute_no else '',
                 'quarter_end': quarter_end[0] if quarter_end else '',
+                # Position of the line in the FI file; with fund and quarter it identifies the line.
+                'line_no': line_no,
+                'fund_aum_sek': float(fund_net_assets[0]) if fund_net_assets else None,
+                'asset_class': safe_xpath(inst, 'fi:Tillgångsslag_enligt_LVF_5_kap/text()'),
                 'isin': safe_xpath(inst, 'fi:ISIN-kod_instrument/text()'),
                 'name': safe_xpath(inst, 'fi:Instrumentnamn/text()'),
                 'country': safe_xpath(inst, 'fi:Landkod_Emittent/text()'),
@@ -58,22 +65,42 @@ def parse_fi_holdings(xml_file: str) -> pd.DataFrame:
 def extract_holdings() -> Iterator[pd.DataFrame]:
     xml_files = glob.glob(f"{FI_DATA_PATH}/**/*.xml", recursive=True)
     logger.info(f"Found {len(xml_files)} FI XML files")
-    
-    all_dfs = []
-    for xml_file in xml_files:
+
+    out_path = Path(OUTPUT_CSV)
+    if out_path.exists():
+        out_path.unlink()
+
+    batch_dfs = []
+    wrote_header = False
+    total_rows = 0
+    batch_size = 500
+
+    for idx, xml_file in enumerate(xml_files, start=1):
         df = parse_fi_holdings(xml_file)
         if not df.empty:
-            all_dfs.append(df)
-    
-    if all_dfs:
-        full_df = pd.concat(all_dfs, ignore_index=True)
-        full_df.to_csv(OUTPUT_CSV, index=False)
-        logger.info(f"Saved {len(full_df):,} holdings to {OUTPUT_CSV}")
-        
-        for i in range(0, len(full_df), CHUNKSIZE):
-            yield full_df.iloc[i:i+CHUNKSIZE]
+            batch_dfs.append(df)
+
+        if idx % batch_size == 0 or idx == len(xml_files):
+            if batch_dfs:
+                batch_df = pd.concat(batch_dfs, ignore_index=True)
+                batch_df.to_csv(
+                    out_path,
+                    mode="a",
+                    header=not wrote_header,
+                    index=False,
+                )
+                wrote_header = True
+                total_rows += len(batch_df)
+                batch_dfs.clear()
+                del batch_df
+
+    if total_rows > 0 and out_path.exists():
+        logger.info(f"Saved {total_rows:,} holdings to {OUTPUT_CSV}")
+        for chunk in pd.read_csv(out_path, chunksize=CHUNKSIZE):
+            yield chunk
     else:
         logger.warning("No holdings extracted")
+
 
 if __name__ == "__main__":
     chunks = list(extract_holdings())

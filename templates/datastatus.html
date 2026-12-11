@@ -46,6 +46,10 @@
             {% else %}
             <p class="measure text-slate-300">Inget tillgängligt kvartal är registrerat ännu. Nya uppgifter visas här när Finansinspektionen har publicerat och tjänsten har registrerat dem.</p>
             {% endif %}
+            <p class="measure text-sm text-slate-300">
+                Verifierad analytisk täckning: <span class="mono-number font-semibold text-white">2 979 488</span> rader över
+                <span class="mono-number font-semibold text-white">32</span> kvartal (<span class="mono-number text-white">2018Q4</span> / <span class="mono-number text-white">2018-12-31</span> till <span class="mono-number text-white">2026Q3</span> / <span class="mono-number text-white">2026-09-30</span>).
+            </p>
         </section>
 
         {% if ingestion.error %}
@@ -54,8 +58,8 @@
 
         <section class="grid gap-4 sm:grid-cols-3" aria-label="Senaste inläsning">
             <div class="rounded-xl border border-slate-700/80 bg-slate-900/90 p-6">
-                <h2 class="text-sm text-slate-300">Senast slutförda kvartal</h2>
-                <p class="mono-number mt-2 text-xl font-semibold text-white">{{ ingestion.latest_file_completed_quarter or "Ej slutförd" }}</p>
+                <h2 class="text-sm text-slate-300">Senast slutförda kvartal (kontrolltabell)</h2>
+                <p class="mono-number mt-2 text-xl font-semibold text-white">{{ ingestion.latest_file_completed_quarter or "Ingen slutförd kontrollpost" }}</p>
             </div>
             <div class="rounded-xl border border-slate-700/80 bg-slate-900/90 p-6">
                 <h2 class="measure text-sm text-slate-300">Senaste slutförda hämtning och extrahering</h2>
@@ -63,20 +67,27 @@
                     {% if ingestion.last_completed_fetch %}
                     {{ ingestion.last_completed_fetch.strftime("%Y-%m-%d %H:%M:%S") }}
                     {% else %}
-                    Ej registrerad
+                    Ej registrerad i kontrolltabell
                     {% endif %}
                 </p>
             </div>
             <div class="rounded-xl border border-slate-700/80 bg-slate-900/90 p-6">
-                <h2 class="text-sm text-slate-300">Rapporterade kvartal</h2>
+                <h2 class="text-sm text-slate-300">Registrerade kontrollkvartal</h2>
                 <p class="mono-number mt-2 text-xl font-semibold text-white">{{ ingestion.quarters|length }}</p>
             </div>
         </section>
 
         <section class="overflow-hidden rounded-lg border border-sky-500/30 bg-slate-950/80">
-            <div class="border-b border-slate-700/70 px-5 py-5">
+            <div class="space-y-2 border-b border-slate-700/70 px-5 py-5">
                 <h2 class="text-lg font-semibold text-white">Kvartalsvisa datautgåvor</h2>
-                <p class="measure mt-1 text-sm leading-6 text-slate-400">Här skiljer vi mellan när hämtningen slutfördes och när databasens uppdatering gjordes. Separata tider för hämtning och databasuppdatering registreras inte i nuläget.</p>
+                <p class="measure text-sm leading-6 text-slate-300">
+                    Varje rad kopplar kvartalet till Finansinspektionens källfil och käll-URL för oberoende kontroll mot primärdata.
+                </p>
+                <p class="measure text-sm leading-6 text-slate-400">
+                    Kolumnerna för status och körning speglar vad som är registrerat i <code class="text-slate-300">control.ingested_files</code> i aktiv databas.
+                    Separat tidpunkt för nedladdning och databasuppdatering registreras inte i nuläget. När kontrollposten står på
+                    <span class="font-medium text-slate-300">Väntar</span> utan start- eller sluttid innebär det att kontrolltabellen saknar slutförd körlogg, även när analysdata för kvartalet redan finns i tabellerna.
+                </p>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[1050px] text-left text-sm">
@@ -84,7 +95,7 @@
                         <tr>
                             <th scope="col" class="px-4 py-3">Kvartal</th>
                             <th scope="col" class="px-4 py-3">Rapporterat datum</th>
-                            <th scope="col" class="px-4 py-3">Status</th>
+                            <th scope="col" class="px-4 py-3">Status (kontrolltabell)</th>
                             <th scope="col" class="px-4 py-3">Källfil</th>
                             <th scope="col" class="max-w-40 px-4 py-3">Publiceringsdatum enligt källfilen</th>
                             <th scope="col" class="px-4 py-3">Hämtad</th>
@@ -117,14 +128,14 @@
                             <td class="whitespace-nowrap px-4 py-4">
                                 {{ quarter.publication_date.strftime("%Y-%m-%d") if quarter.publication_date else "Ej registrerat" }}
                             </td>
-                            <td class="whitespace-nowrap px-4 py-4">
-                                {{ quarter.download_timestamp.strftime("%Y-%m-%d %H:%M:%S") if quarter.download_timestamp else "Tidpunkt ej registrerad" }}
+                            <td class="whitespace-nowrap px-4 py-4 text-slate-400">
+                                {{ quarter.download_timestamp.strftime("%Y-%m-%d %H:%M:%S") if quarter.download_timestamp else "Registreras ej separat" }}
                             </td>
                             <td class="whitespace-nowrap px-4 py-4">
                                 {{ quarter.fetch_completed_at.strftime("%Y-%m-%d %H:%M:%S") if quarter.fetch_completed_at else "Ej registrerad" }}
                             </td>
-                            <td class="whitespace-nowrap px-4 py-4">
-                                {{ quarter.ingestion_timestamp.strftime("%Y-%m-%d %H:%M:%S") if quarter.ingestion_timestamp else "Tidpunkt ej registrerad" }}
+                            <td class="whitespace-nowrap px-4 py-4 text-slate-400">
+                                {{ quarter.ingestion_timestamp.strftime("%Y-%m-%d %H:%M:%S") if quarter.ingestion_timestamp else "Registreras ej separat" }}
                             </td>
                             <td class="max-w-xs break-words px-4 py-4">
                                 {% if quarter.file_url %}

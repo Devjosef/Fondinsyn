@@ -71,11 +71,26 @@
       </p>
     </section>
     <section class="panel">
+      <h2>Upstream Archive Timestamps vs. Reporting Dates</h2>
+      <p>
+        Finansinspektionen embeds an archive export/revision timestamp (<code>YYYY-MM-DD HH.MM</code>) directly
+        in its quarterly <code>Fondinnehav</code> zip filenames rather than the quarter-end reporting date.
+        Direct checks against FI's quarterly table confirm that quarters from <code>2023Q4</code> through
+        <code>2026Q1</code> carry <code>2026-10-14</code> (<code>08.07</code> or <code>08.12</code>) archive
+        timestamps, while <code>2026Q2</code> carries a later <code>2026-11-12 13.02</code> timestamp and
+        <code>2026Q3</code> carries <code>2026-12-03 13.39</code>.
+      </p>
+      <p>
+        Treating a regenerated archive filename date as the original quarter date would misread the timeline—so
+        Fondinsyn keeps reporting quarters, source archive names, and pipeline run timestamps separate.
+      </p>
+    </section>
+    <section class="panel">
       <h2>Source Provenance</h2>
       <p>
-        Each quarter links back to Finansinspektionen source files and release dates (for example,
-        <code>2026Q3</code> covering <code>2026-09-30</code>, published <code>2026-12-03</code>), making it
-        straightforward to check numbers against the original public archive.
+        Each quarter links back to Finansinspektionen source files and release metadata (for example,
+        <code>2026Q3</code> covering <code>2026-09-30</code>), making it straightforward to check numbers
+        against the original public archive.
       </p>
     </section>
   </main>

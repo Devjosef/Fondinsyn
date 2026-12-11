@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Data Governance — Fondinsyn</title>
+  <style>
+    :root { --bg: #0b1120; --surface: #111827; --surface-alt: #0f172a; --border: rgba(148, 163, 184, 0.22); --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(ellipse at 50% -180px, rgba(14, 116, 144, 0.24), transparent 70%), var(--bg); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; line-height: 1.65; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 980px; margin: 0 auto; padding: 0 1.25rem; }
+    header { border-bottom: 1px solid var(--border); background: rgba(2, 6, 23, 0.88); backdrop-filter: blur(8px); }
+    .nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.75rem; }
+    .brand { font-weight: 700; letter-spacing: 0.04em; color: var(--text); }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 1.15rem; font-size: 0.9rem; }
+    main { padding: 3rem 0 4.5rem; }
+    h1 { margin: 0 0 0.6rem; font-size: clamp(1.85rem, 3.5vw, 2.4rem); line-height: 1.15; }
+    .lead { max-width: 68ch; margin: 0 0 2rem; color: #cbd5e1; }
+    .panel { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 0.75rem; padding: 1.35rem; margin-bottom: 1.25rem; }
+    .panel h2 { margin: 0 0 0.45rem; font-size: 1.12rem; }
+    .panel p { margin: 0 0 0.65rem; color: #cbd5e1; font-size: 0.95rem; }
+    .panel p:last-child { margin-bottom: 0; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.875em; background: rgba(15, 23, 42, 0.9); padding: 0.15rem 0.4rem; border-radius: 0.3rem; border: 1px solid rgba(148, 163, 184, 0.18); }
+    footer { border-top: 1px solid var(--border); padding: 1.5rem 0; color: var(--muted); font-size: 0.875rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="./">Fondinsyn</a>
+      <nav class="nav-links" aria-label="Documentation navigation">
+        <a href="./">Overview</a>
+        <a href="./governance.html">Governance</a>
+        <a href="./gdpr.html">GDPR &amp; Public Data</a>
+        <a href="./architecture.html">ETL &amp; Scale</a>
+        <a href="https://josefr.dev/projects/fi/" target="_blank" rel="noopener noreferrer">Video Walkthrough</a>
+        <a href="https://github.com/Devjosef/Fondinsyn" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main class="container">
+    <h1>Data Governance &amp; Honest Status Reporting</h1>
+    <p class="lead">
+      Telemetry is only useful when it reflects reality. In messy real-world pipelines, faking completeness or
+      backfilling timestamps destroys trust faster than admitting a gap.
+    </p>
+    <section class="panel">
+      <h2>1. Analytical Rows vs. Control Metadata</h2>
+      <p>
+        The warehouse holds <code>2,979,488</code> rows across <code>32</code> quarters (<code>2018Q4</code> /
+        <code>2018-12-31</code> through <code>2026Q3</code> / <code>2026-09-30</code> in
+        <code>analytics_dbt.mv_holdings_by_quarter</code>), while ingestion state is tracked in
+        <code>control.ingested_files</code> (<code>PENDING</code>, <code>IN_PROGRESS</code>, <code>COMPLETED</code>,
+        <code>FAILED</code>) via <code>control.sp_upsert_ingestion_state</code>.
+      </p>
+      <p>
+        Those two layers do not always agree on a single snapshot: a database instance can hold populated
+        analytical rows even when control rows sit in <code>PENDING</code> without start or completion timestamps.
+        Surfacing both layers separately avoids pretending the control table is a complete audit log of every
+        historical load.
+      </p>
+    </section>
+    <section class="panel">
+      <h2>2. Why Unrecorded Sub-Steps Are Not Invented</h2>
+      <p>
+        Separate timestamps for archive download and database refresh are not recorded individually in the status
+        view. Rather than guessing or synthesizing timestamps to make a table look fuller, unrecorded sub-steps
+        are explicitly marked as not separately recorded.
+      </p>
+    </section>
+    <section class="panel">
+      <h2>3. Traceability to Finansinspektionen</h2>
+      <p>
+        Each quarter links back to Finansinspektionen source archives and parsed release dates (for example,
+        <code>2026Q3</code> reporting date <code>2026-09-30</code>, published <code>2026-12-03</code>) so any
+        holding figure can be checked against the original public archive.
+      </p>
+    </section>
+  </main>
+  <footer>
+    <div class="container">
+      Independent project built on publicly available data from Finansinspektionen. Not affiliated with or endorsed by
+      Finansinspektionen.
+    </div>
+  </footer>
+</body>
+</html>

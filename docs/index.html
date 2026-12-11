@@ -3,251 +3,65 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fondinsyn — Swedish Fund Holdings Pipeline &amp; Documentation</title>
+  <title>Fondinsyn — Swedish Fund Holdings Pipeline &amp; Analytics</title>
   <style>
-    :root {
-      --bg: #0b1120;
-      --surface: #111827;
-      --surface-alt: #0f172a;
-      --border: rgba(148, 163, 184, 0.22);
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-soft: rgba(56, 189, 248, 0.14);
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      background:
-        radial-gradient(ellipse at 50% -180px, rgba(14, 116, 144, 0.24), transparent 70%),
-        var(--bg);
-      color: var(--text);
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      line-height: 1.6;
-    }
-
-    a {
-      color: var(--accent);
-      text-decoration: none;
-    }
-
-    a:hover {
-      text-decoration: underline;
-    }
-
-    .container {
-      max-width: 980px;
-      margin: 0 auto;
-      padding: 0 1.25rem;
-    }
-
-    header {
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      border-bottom: 1px solid var(--border);
-      background: rgba(2, 6, 23, 0.88);
-      backdrop-filter: blur(8px);
-    }
-
-    .nav {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      min-height: 3.75rem;
-    }
-
-    .brand {
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      color: var(--text);
-    }
-
-    .nav-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 1.15rem;
-      font-size: 0.9rem;
-    }
-
-    main {
-      padding: 3.25rem 0 4.5rem;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 0.25rem 0.65rem;
-      border-radius: 999px;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      background: var(--accent-soft);
-      color: #bae6fd;
-      font-size: 0.8rem;
-      font-weight: 600;
-      letter-spacing: 0.03em;
-    }
-
-    h1 {
-      margin: 0.9rem 0 0.75rem;
-      font-size: clamp(2.1rem, 4vw, 2.85rem);
-      line-height: 1.12;
-      letter-spacing: -0.025em;
-    }
-
-    .lead {
-      max-width: 66ch;
-      margin: 0 0 1.6rem;
-      color: #cbd5e1;
-      font-size: 1.08rem;
-    }
-
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.85rem;
-      margin-bottom: 2.25rem;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.75rem 1.2rem;
-      border-radius: 0.5rem;
-      font-weight: 600;
-      font-size: 0.95rem;
-      border: 1px solid var(--border);
-    }
-
-    .btn-primary {
-      background: var(--accent);
-      color: #061320;
-      border-color: var(--accent);
-    }
-
-    .btn-primary:hover {
-      text-decoration: none;
-      opacity: 0.92;
-    }
-
-    .btn-secondary {
-      background: var(--surface);
-      color: var(--text);
-    }
-
-    .btn-secondary:hover {
-      text-decoration: none;
-      border-color: rgba(56, 189, 248, 0.5);
-    }
-
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 0.9rem;
-      margin-bottom: 2.5rem;
-    }
-
-    .stat {
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 0.75rem;
-      padding: 1rem 1.15rem;
-    }
-
-    .stat-value {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 1.2rem;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .stat-label {
-      color: var(--muted);
-      font-size: 0.85rem;
-      margin-top: 0.2rem;
-    }
-
-    section.doc-section {
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 0.75rem;
-      padding: 1.4rem;
-      margin-bottom: 1.35rem;
-    }
-
-    section.doc-section h2 {
-      margin: 0 0 0.55rem;
-      font-size: 1.18rem;
-    }
-
-    section.doc-section h3 {
-      margin: 1rem 0 0.35rem;
-      font-size: 1rem;
-      color: #e2e8f0;
-    }
-
-    section.doc-section p {
-      margin: 0 0 0.75rem;
-      color: #cbd5e1;
-      font-size: 0.95rem;
-    }
-
-    section.doc-section p:last-child {
-      margin-bottom: 0;
-    }
-
-    ul.doc-list {
-      margin: 0.35rem 0 0.75rem;
-      padding-left: 1.25rem;
-      color: #cbd5e1;
-      font-size: 0.94rem;
-    }
-
-    ul.doc-list li {
-      margin-bottom: 0.4rem;
-    }
-
-    code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.875em;
-      background: rgba(15, 23, 42, 0.9);
-      padding: 0.15rem 0.4rem;
-      border-radius: 0.3rem;
-      border: 1px solid rgba(148, 163, 184, 0.18);
-    }
-
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 1.5rem 0;
-      color: var(--muted);
-      font-size: 0.875rem;
-    }
+    :root { --bg: #0b1120; --surface: #111827; --surface-alt: #0f172a; --border: rgba(148, 163, 184, 0.22); --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --accent-soft: rgba(56, 189, 248, 0.14); }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(ellipse at 50% -180px, rgba(14, 116, 144, 0.24), transparent 70%), var(--bg); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; line-height: 1.65; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 980px; margin: 0 auto; padding: 0 1.25rem; }
+    header { border-bottom: 1px solid var(--border); background: rgba(2, 6, 23, 0.88); backdrop-filter: blur(8px); }
+    .nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.75rem; }
+    .brand { font-weight: 700; letter-spacing: 0.04em; color: var(--text); }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 1.15rem; font-size: 0.9rem; }
+    main { padding: 3.25rem 0 4.5rem; }
+    .badge { display: inline-block; padding: 0.25rem 0.65rem; border-radius: 999px; border: 1px solid rgba(56, 189, 248, 0.35); background: var(--accent-soft); color: #bae6fd; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.03em; }
+    h1 { margin: 0.9rem 0 0.75rem; font-size: clamp(2.1rem, 4vw, 2.85rem); line-height: 1.12; letter-spacing: -0.025em; }
+    .lead { max-width: 66ch; margin: 0 0 1.6rem; color: #cbd5e1; font-size: 1.08rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.85rem; margin-bottom: 2.25rem; }
+    .btn { display: inline-flex; align-items: center; padding: 0.75rem 1.2rem; border-radius: 0.5rem; font-weight: 600; font-size: 0.95rem; border: 1px solid var(--border); }
+    .btn-primary { background: var(--accent); color: #061320; border-color: var(--accent); }
+    .btn-primary:hover { text-decoration: none; opacity: 0.92; }
+    .btn-secondary { background: var(--surface); color: var(--text); }
+    .btn-secondary:hover { text-decoration: none; border-color: rgba(56, 189, 248, 0.5); }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0.9rem; margin-bottom: 2.25rem; }
+    .stat { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 0.75rem; padding: 1rem 1.15rem; }
+    .stat-value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 1.2rem; font-weight: 700; color: var(--text); }
+    .stat-label { color: var(--muted); font-size: 0.85rem; margin-top: 0.2rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.1rem; margin-bottom: 2rem; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 0.75rem; padding: 1.25rem; }
+    .card h2 { margin: 0 0 0.45rem; font-size: 1.05rem; }
+    .card p { margin: 0 0 0.75rem; color: var(--muted); font-size: 0.925rem; }
+    .card p:last-child { margin-bottom: 0; }
+    .panel { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 0.75rem; padding: 1.35rem; }
+    .panel h2 { margin: 0 0 0.45rem; font-size: 1.1rem; }
+    .panel p { margin: 0; color: #cbd5e1; font-size: 0.95rem; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 0.875em; background: rgba(15, 23, 42, 0.9); padding: 0.15rem 0.4rem; border-radius: 0.3rem; border: 1px solid rgba(148, 163, 184, 0.18); }
+    footer { border-top: 1px solid var(--border); padding: 1.5rem 0; color: var(--muted); font-size: 0.875rem; }
   </style>
 </head>
 <body>
   <header>
     <div class="container nav">
       <a class="brand" href="./">Fondinsyn</a>
-      <nav class="nav-links" aria-label="Documentation navigation">
-        <a href="https://josefr.dev/projects/fi/" target="_blank" rel="noopener noreferrer">Watch Video Walkthrough</a>
-        <a href="#governance">Governance</a>
-        <a href="#gdpr">GDPR &amp; Public Data</a>
-        <a href="#etl-architecture">ETL &amp; Scale</a>
-        <a href="https://github.com/joseffsdev/index-funds-etlMaster" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="https://josefr.dev/projects/fi/" target="_blank" rel="noopener noreferrer">Video Walkthrough</a>
+        <a href="./governance.html">Governance</a>
+        <a href="./gdpr.html">GDPR &amp; Public Data</a>
+        <a href="./architecture.html">ETL &amp; Scale</a>
+        <a href="https://github.com/Devjosef/Fondinsyn" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </div>
   </header>
 
   <main class="container">
-    <span class="badge">Finansinspektionen Quarterly Fund Holdings · Technical Documentation</span>
+    <span class="badge">Finansinspektionen Quarterly Fund Holdings</span>
     <h1>Fondinsyn</h1>
     <p class="lead">
-      End-to-end data engineering project that ingests quarterly Swedish fund holding archives from
-      Finansinspektionen, transforms multi-quarter snapshots in PostgreSQL with dbt, and serves a searchable,
-      comparable holdings dashboard. Watch the live-database walkthrough and comparison video on
+      Data pipeline and web application built to ingest quarterly Swedish fund holding archives from
+      Finansinspektionen, transform multi-quarter snapshots in PostgreSQL with dbt, and let users search and
+      compare holdings across 32 quarters. Watch the live-database walkthrough and comparison video on
       <a href="https://josefr.dev/projects/fi/" target="_blank" rel="noopener noreferrer">josefr.dev/projects/fi/</a>.
     </p>
 
@@ -255,12 +69,12 @@
       <a class="btn btn-primary" href="https://josefr.dev/projects/fi/" target="_blank" rel="noopener noreferrer">
         Watch Walkthrough &amp; Comparison Video
       </a>
-      <a class="btn btn-secondary" href="https://github.com/joseffsdev/index-funds-etlMaster" target="_blank" rel="noopener noreferrer">
+      <a class="btn btn-secondary" href="https://github.com/Devjosef/Fondinsyn" target="_blank" rel="noopener noreferrer">
         View Source on GitHub
       </a>
     </div>
 
-    <div class="stats" aria-label="Verified dataset metrics">
+    <div class="stats" aria-label="Dataset and engineering summary">
       <div class="stat">
         <div class="stat-value">2,979,488</div>
         <div class="stat-label">Analytical holding rows in PostgreSQL</div>
@@ -275,76 +89,40 @@
       </div>
     </div>
 
-    <section id="governance" class="doc-section">
-      <h2>Data Governance &amp; Honest Status Reporting</h2>
-      <p>
-        Fondinsyn separates what is verified in the analytical warehouse from what is recorded in operational control
-        tables so status views never overstate telemetry or fabricate timestamps.
-      </p>
-      <ul class="doc-list">
-        <li>
-          <strong>Analytical layer vs. control metadata:</strong> The analytical layer holds <code>2,979,488</code> rows
-          across <code>32</code> quarters (<code>2018Q4</code> / <code>2018-12-31</code> through <code>2026Q3</code> /
-          <code>2026-09-30</code> in <code>analytics_dbt.mv_holdings_by_quarter</code>), while ingestion state is tracked
-          in <code>control.ingested_files</code> (<code>PENDING</code>, <code>IN_PROGRESS</code>, <code>COMPLETED</code>,
-          <code>FAILED</code>) via <code>control.sp_upsert_ingestion_state</code>.
-        </li>
-        <li>
-          <strong>Why unlogged sub-steps stay explicit:</strong> Separate timestamps for archive download and database
-          refresh are not recorded individually, and a database instance can hold analytical rows even when control
-          rows are in <code>PENDING</code> state without start or completion timestamps. Rather than guessing or
-          backfilling times, unrecorded sub-steps are explicitly surfaced as not separately recorded.
-        </li>
-        <li>
-          <strong>Source provenance:</strong> Quarters link back to Finansinspektionen source archives and parsed
-          publication dates (for example, <code>2026Q3</code> reporting date <code>2026-09-30</code>, published
-          <code>2026-12-03</code>) so figures can be traced to the original public release.
-        </li>
-      </ul>
-    </section>
+    <div class="grid">
+      <article class="card">
+        <h2>Data Governance &amp; Status</h2>
+        <p>
+          Why analytical rows and <code>control.ingested_files</code> state are kept distinct, why unlogged
+          sub-steps stay explicit, and how quarters link to Finansinspektionen.
+        </p>
+        <p><a href="./governance.html">Read Governance docs -&gt;</a></p>
+      </article>
+      <article class="card">
+        <h2>GDPR &amp; Public Data</h2>
+        <p>
+          Why working with public regulatory filings avoids personal-data sprawl, enforces data minimization, and
+          keeps scope clear as analysis rather than advice.
+        </p>
+        <p><a href="./gdpr.html">Read GDPR &amp; Public Data -&gt;</a></p>
+      </article>
+      <article class="card">
+        <h2>ETL &amp; ~3M-Row Architecture</h2>
+        <p>
+          How archive extraction, <code>dbt</code> tests and materialized views, B-tree indexes, connection pooling,
+          and port isolation handle real-world scale and collisions.
+        </p>
+        <p><a href="./architecture.html">Read ETL &amp; Scale docs -&gt;</a></p>
+      </article>
+    </div>
 
-    <section id="gdpr" class="doc-section">
-      <h2>GDPR &amp; Public-Data Boundaries</h2>
+    <section class="panel">
+      <h2>Engineering Philosophy: Truth Over Polish</h2>
       <p>
-        The pipeline processes publicly disclosed institutional fund holding data from Finansinspektionen—such as
-        fund names, security names, ISINs, market values in SEK, portfolio weights, and quarter-end dates—rather
-        than personal data or private user accounts.
-      </p>
-      <p>
-        Keeping ingestion scoped strictly to public regulatory filings and analytical fields follows data-minimisation
-        principles and avoids collecting unnecessary personal identifiers. The project is an independent analytical
-        tool using public data from Finansinspektionen and does not provide financial or investment advice.
-      </p>
-    </section>
-
-    <section id="etl-architecture" class="doc-section">
-      <h2>Extraction, Loading, Transformation &amp; Scaling Architecture</h2>
-      <h3>Extraction &amp; Loading</h3>
-      <p>
-        Quarterly archive ingestion is coordinated through <code>fetch_fi_data.py</code> and
-        <code>run_pipeline.py</code>, recording lifecycle state, retry counts (<code>retry_count &lt; 3</code>), and
-        extraction metrics (<code>files_downloaded</code>, <code>holdings_extracted</code>,
-        <code>xml_parse_errors</code>) in <code>control.ingested_files</code>.
-      </p>
-
-      <h3>Transformation &amp; Data Quality</h3>
-      <p>
-        Raw tables (<code>raw.funds</code>, <code>raw.assets</code>, <code>raw.holdings</code>,
-        <code>raw.holding_lines</code>) flow into staging models (<code>stg_holdings</code>, <code>stg_funds</code>,
-        <code>stg_assets</code>), dbt tests (uniqueness of holding grain, calendar quarter-end validation, latest-quarter
-        market-value checks, and <code>not_null</code> / <code>unique</code> constraints), and the materialized view
-        <code>mv_holdings_by_quarter</code> along with summary views.
-      </p>
-
-      <h3>Scaling for ~3 Million Rows &amp; Local/Container Execution</h3>
-      <p>
-        Recomputing multi-quarter joins across nearly three million rows on every dashboard request would be slow.
-        Fondinsyn pre-materializes <code>mv_holdings_by_quarter</code>, creates B-tree indexes on key lookup and
-        filter columns (<code>idx_mv_holdings_unique_key</code>, <code>idx_mv_holdings_fund_id</code>,
-        <code>idx_mv_holdings_asset_id</code>, <code>idx_mv_holdings_date</code>, <code>idx_mv_holdings_sector</code>),
-        uses SQLAlchemy connection pooling (<code>pool_size=5</code>, <code>max_overflow=10</code>,
-        <code>pool_pre_ping=True</code>), and supports configurable local ports (<code>DASHBOARD_PORT</code>) when
-        containerized services already occupy default ports.
+        Anyone can generate a clean-looking dashboard wrapper; real systems engineering shows up when telemetry is
+        incomplete, port conflicts collide with running containers, or nearly three million rows need deterministic
+        queries. Each linked page documents what is actually recorded, what is not, and why the architecture is
+        built that way.
       </p>
     </section>
   </main>

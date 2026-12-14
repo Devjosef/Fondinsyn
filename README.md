@@ -2,7 +2,7 @@
 
 **An independent explorer for historical Swedish fund holdings published by Finansinspektionen (FI), built around auditable quarterly ingestion, `dbt` transformations, and a FastAPI + PostgreSQL + HTMX interface.**
 
-Fondinsyn ingests FI's quarterly ZIP/XML fund-holdings disclosures into PostgreSQL, models quarter-over-quarter analytics marts in `analytics_dbt`, and serves server-rendered pages for inspecting and comparing historical quarter-end snapshots.
+Fondinsyn (stored locally in the `index-funds-etl` project directory) ingests FI's quarterly ZIP/XML fund-holdings disclosures into PostgreSQL, models quarter-over-quarter analytics marts in `analytics_dbt`, and serves server-rendered pages for inspecting and comparing historical quarter-end snapshots.
 
 ## Architecture
 
@@ -16,16 +16,16 @@ FI quarterly ZIP/XML ──▶ Python ETL ──▶ PostgreSQL (raw / control)
 ```
 
 - **Application:** Python, FastAPI, Jinja2, HTMX (`/`, `/datastatus`, `/compare`, `/api/*`)
-- **Data & Analytics:** PostgreSQL 15+, `dbt` (`analytics_dbt` materialized table `mv_holdings_by_quarter` and `v_fondinsyn_*` views)
+- **Data & Analytics:** PostgreSQL 15+, `dbt` (`analytics_dbt` materialized view/table `mv_holdings_by_quarter` and `v_fondinsyn_*` views)
 - **Orchestration & BI:** Docker Compose, optional Apache Airflow DAG (`fondinsyn_pipeline`), optional Apache Superset provisioning (`ENABLE_SUPERSET_SYNC`, off by default)
-- **Cloud Infrastructure (WIP):** Terraform configuration for an isolated Azure Container Apps + Private PostgreSQL 15 dev environment in `terraform/` (written, not yet applied)
+- **Cloud Infrastructure (In Progress):** Terraform provisioning targeting an Oracle Cloud Infrastructure (OCI) `VM.Standard.A1.Flex` instance in `eu-stockholm-1` (awaiting host capacity via retry loop; separate Azure dev Terraform files in `terraform/` remain unapplied)
 
 ## Data and Capabilities
 
 - **Auditable Quarterly Ingestion:** Parses FI quarterly ZIP/XML archives into PostgreSQL (`raw.holdings`, insert-only `raw.holding_lines`, and `control.ingested_files`) idempotently by quarter, fund, and instrument. Records missing an ISIN are excluded pre-upsert; FI's source files are never modified.
 - **`dbt` Analytics Layer (`analytics_dbt`):** Stages stored lines in `stg_holdings`—aggregating `portfolio_weight` and non-null `market_value_sek` per `(fund_id, asset_id, quarter_end)`—and builds `mv_holdings_by_quarter` plus `v_fondinsyn_*` views with unit and data tests.
 - **Reconciled Known Gaps:** Registers every fund named in the archive by normalized name + source in the same transaction before loading holdings. On 2026Q1/Q2 files, loaded + skipped values reconcile against FI's reported total with **0.00 SEK** difference (~1.20% Q1 / 1.15% Q2 excluded due to lines missing an ISIN).
-- **Quarter-over-Quarter Comparison (`/compare`):** Compares two reported quarter-end snapshots by market value (SEK), QoQ delta, and portfolio weight using `Ny position`, `Ökad position`, `Minskad position`, and `Avslutad position` badges—reflecting snapshot differences rather than executed trades.
+- **Searchable Quarter-over-Quarter Comparison (`/compare`):** Compares two reported quarter-end snapshots by market value change (SEK) and portfolio weight change (percentage points) using `Ny position`, `Ökad position`, `Minskad position`, `Avslutad position`, and `Oförändrad position` statuses—reflecting snapshot differences rather than executed trades. Supports fund-name search (`Sök fond`) across the comparison set before pagination (`Föregående` / `Nästa`, 100 items per page) so users can jump straight to a fund without paging through thousands of unrelated rows.
 - **Provenance & Unrecorded Timestamps (`/datastatus`):** Surfaces ingestion states, FI source URLs, archive filenames, and filename-derived export/publication dates. Because the control schema does not record distinct download or PostgreSQL upsert timestamps, the UI explicitly labels them as `"unrecorded"` rather than backfilling estimates.
 - **Explicit Live vs. Demo Fallback:** Reads live figures from `analytics_dbt` when PostgreSQL is reachable; falls back to clearly badged `DEMODATA` on `/` (and explicit error states on `/datastatus` and `/compare`) when `DATABASE_URL` is unset or unreachable.
 
@@ -35,7 +35,7 @@ FI quarterly ZIP/XML ──▶ Python ETL ──▶ PostgreSQL (raw / control)
 | --- | --- |
 | `/` | Latest available quarterly holdings and HTMX search |
 | `/datastatus` | Quarterly release and ingestion status |
-| `/compare` | Side-by-side comparison of two historical quarters |
+| `/compare` | Searchable, paginated comparison of two historical quarters |
 | `/api/search` | Search results as an HTML fragment |
 | `/api/diagnostics` | Database connectivity and latest-quarter diagnostics |
 | `/api/kpis` | Latest-quarter reported holdings market value and fund count |
@@ -93,9 +93,9 @@ For step-by-step `dbt` builds (`dbt build --project-dir dbt --profiles-dir dbt`)
 
 ## Analytics, Orchestration, and Cloud
 
-- **`dbt` (`dbt/`):** Reads declared `raw` sources (`funds`, `assets`, `holdings`, `holding_lines`) into `analytics_dbt` (`mv_holdings_by_quarter` materialized table plus `v_fondinsyn_quarter_summary`, `v_fondinsyn_latest_fund_values`, and `v_fondinsyn_latest_security_values`), backed by a unit test for market-value/QoQ delta logic and schema, relationship, and singular data tests.
+- **`dbt` (`dbt/`):** Reads declared `raw` sources (`funds`, `assets`, `holdings`, `holding_lines`) into `analytics_dbt` (`mv_holdings_by_quarter` plus `v_fondinsyn_quarter_summary`, `v_fondinsyn_latest_fund_values`, and `v_fondinsyn_latest_security_values`), backed by a unit test for market-value/QoQ delta logic and schema, relationship, and singular data tests.
 - **Apache Airflow (`airflow/`):** Optional Docker Compose `orchestration` profile running `fondinsyn_pipeline` (`LocalExecutor`, Mondays 05:00, catch-up off, 2 retries 10 min apart): `init_schema` -> `pre_check` -> `fetch` -> `extract_transform` -> `load`, followed by `refresh_analytics` and `dbt_build` in parallel, then a short-circuit check on `ENABLE_SUPERSET_SYNC` (default `off`) before optional `superset_sync`. Both ETL (`SQLAlchemy < 2`) and `dbt` run in isolated virtualenvs in the image to avoid dependency conflicts. See [`docs/operations.md`](docs/operations.md) for startup commands, `./trigger.sh`, and local `venv-dbt` setup.
-- **Azure Infrastructure (`terraform/` — WIP):** Terraform configuration defining an isolated Azure development environment (resource group, VNet, internal Container Apps environment, private PostgreSQL 15 Flexible Server with private DNS, Basic Container Registry with admin disabled, managed identity with `AcrPull`, and Log Analytics). Separate from the existing live deployment, written with local state for trial use only, and not yet applied (`deploy_app` defaults to `false`).
+- **OCI Target & Terraform (`eu-stockholm-1`):** Provisioning a `VM.Standard.A1.Flex` instance in `eu-stockholm-1` via Terraform retry loop to host Fondinsyn and its ETL pipeline (currently retrying `Out of host capacity`). Separate Azure dev Terraform files in `terraform/` remain unapplied (`deploy_app` defaults to `false`).
 
 ## Live Data, Demo Fallback, and Data Model
 
@@ -116,7 +116,7 @@ For the 3-step legacy-to-`analytics_dbt` migration, `control.etl_log` skip reaso
 - `static/`: Static assets, including CSS and images.
 - `docs/`: System, operational, and data-model documentation (`docs/operations.md`, `docs/data-model.md`).
 - `tests/`: Automated layout, route, and PostgreSQL loader integration tests (29 total).
-- `terraform/`: Azure development infrastructure as code (WIP, unapplied).
+- `terraform/`: Terraform configuration files (separate Azure dev setup WIP/unapplied; OCI `eu-stockholm-1` `VM.Standard.A1.Flex` provisioning in progress).
 - Root: Application configuration, Docker files, dependencies, `./Fondinsyn`, `./trigger.sh`, and this README.
 
 ## Compliance and Data Source

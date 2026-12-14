@@ -52,7 +52,7 @@
             {% endif %}
         </section>
 
-        <form method="get" action="/compare" class="flex flex-col gap-4 rounded-lg border border-sky-500/30 bg-slate-900/80 p-5 sm:flex-row sm:items-end">
+        <form method="get" action="/compare" class="flex flex-col gap-4 rounded-lg border border-sky-500/30 bg-slate-900/80 p-5 lg:flex-row lg:items-end">
             <label class="flex flex-1 flex-col gap-2 text-sm text-slate-300">
                 Föregående kvartal
                 <select name="previous" required class="rounded border border-sky-500/30 bg-slate-950 px-3 py-2 text-white">
@@ -72,6 +72,14 @@
                     </option>
                     {% endfor %}
                 </select>
+            </label>
+            <label class="flex flex-[1.4] flex-col gap-2 text-sm text-slate-300">
+                Sök fond
+                <input type="search"
+                       name="q"
+                       value="{{ query or '' }}"
+                       placeholder="T.ex. Avanza, Storebrand eller Nordea"
+                       class="rounded border border-sky-500/30 bg-slate-950 px-3 py-2 text-white placeholder:text-slate-500">
             </label>
             <button type="submit" class="rounded-lg border border-sky-400/50 bg-sky-800/80 px-5 py-3 font-semibold text-white transition hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-300">
                 Jämför kvartal
@@ -119,7 +127,7 @@
         {% elif comparisons %}
         <section class="overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950/80">
             <div class="border-b border-slate-700/70 px-5 py-4 text-sm text-slate-300">
-                Visar {{ comparisons|length }} av {{ total_count }} innehav
+                Visar {{ comparisons|length }} av {{ total_count }} innehav{% if query %} för <span class="font-medium text-white">„{{ query }}”</span>{% endif %}
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[1150px] text-left text-sm">
@@ -176,22 +184,28 @@
             <nav aria-label="Sidnumrering" class="flex items-center justify-between border-t border-sky-500/20 px-4 py-3 text-sm">
                 {% if page > 1 %}
                 <a class="text-sky-300 underline underline-offset-2 hover:text-white"
-                   href="/compare?previous={{ previous }}&amp;current={{ current }}&amp;page={{ page - 1 }}">Föregående</a>
+                   href="/compare?previous={{ previous }}&amp;current={{ current }}&amp;q={{ query | urlencode }}&amp;page={{ page - 1 }}">Föregående</a>
                 {% else %}
                 <span class="text-slate-500">Föregående</span>
                 {% endif %}
                 <span class="mono-number text-slate-300">Sida {{ page }} av {{ total_pages }}</span>
                 {% if page < total_pages %}
                 <a class="text-sky-300 underline underline-offset-2 hover:text-white"
-                   href="/compare?previous={{ previous }}&amp;current={{ current }}&amp;page={{ page + 1 }}">Nästa</a>
+                   href="/compare?previous={{ previous }}&amp;current={{ current }}&amp;q={{ query | urlencode }}&amp;page={{ page + 1 }}">Nästa</a>
                 {% else %}
                 <span class="text-slate-500">Nästa</span>
                 {% endif %}
             </nav>
             {% endif %}
         </section>
-        {% elif not error and previous and current and total_count == 0 %}
-        <p role="status" class="rounded-lg border border-slate-700 bg-slate-900/90 p-5 text-slate-300">Inga träffar hittades för de valda kvartalen.</p>
+        {% elif not error and previous and current and (total_count == 0 or query) %}
+        <p role="status" class="rounded-lg border border-slate-700 bg-slate-900/90 p-5 text-slate-300">
+            {% if query %}
+            Inga träffar hittades för <span class="font-medium text-white">„{{ query }}”</span> på den här sidan.
+            {% else %}
+            Inga träffar hittades för de valda kvartalen.
+            {% endif %}
+        </p>
         {% elif not error and previous and current %}
         <p role="status" class="rounded-lg border border-slate-700 bg-slate-900/90 p-5 text-slate-300">Inga innehav visas på den här sidan.</p>
         {% endif %}

@@ -52,3 +52,7 @@ logs/
 *.sqlite
 *.sqlite3
 *.db-*
+# Database backups & pg_dump archives
+/backups/
+*.dump
+backup_db.sh

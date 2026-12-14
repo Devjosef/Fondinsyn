@@ -182,20 +182,20 @@ def get_diagnostic_status() -> Dict[str, Any]:
             "quarter_end_date": None,
             "record_count": 0,
         }
-    
+
     try:
         started = datetime.now()
         with engine.connect() as conn:
             result = conn.execute(text(f"""
-                SELECT 
-                    (SELECT MAX(run_date) FROM control.etl_log 
+                SELECT
+                    (SELECT MAX(run_date) FROM control.etl_log
                      WHERE right(status, 3) = :success_suffix OR status = :legacy_success),
                     MAX(quarter_end),
                     COUNT(*)
                 FROM {HOLDINGS_VIEW}
             """), {"success_suffix": ":OK", "legacy_success": "success"})
             row = result.fetchone()
-        
+
         return {
             "postgresql": "UP",
             "latency_ms": round((datetime.now() - started).total_seconds() * 1000),
@@ -231,7 +231,7 @@ def demo_kpi_metrics(reason: str) -> Dict[str, Any]:
 def get_kpi_metrics() -> Dict[str, Any]:
     if not DB_CONNECTED:
         return demo_kpi_metrics(DEMO_DB_UNAVAILABLE)
-    
+
     try:
         with engine.connect() as conn:
             result = conn.execute(text(f"""
@@ -252,7 +252,7 @@ def get_kpi_metrics() -> Dict[str, Any]:
                 }
     except Exception as e:
         logger.warning(f"Failed to fetch KPI metrics: {e}")
-    
+
     return demo_kpi_metrics(DEMO_QUERY_FAILED)
 
 
@@ -426,6 +426,7 @@ def get_quarter_comparison(
     previous_quarter: str,
     current_quarter: str,
     quarter_dates: Dict[str, Any],
+    q: str = "",
     page: int = 1,
     page_size: int = 100,
 ) -> Dict[str, Any]:
@@ -460,8 +461,7 @@ def get_quarter_comparison(
                     previous_snapshot.market_value_sek AS previous_market_value_sek,
                     current_snapshot.market_value_sek AS current_market_value_sek,
                     previous_snapshot.portfolio_weight AS previous_weight,
-                    current_snapshot.portfolio_weight AS current_weight,
-                    COUNT(*) OVER () AS total_count
+                    current_snapshot.portfolio_weight AS current_weight
                 FROM previous_snapshot
                 FULL OUTER JOIN current_snapshot
                   ON COALESCE(previous_snapshot.fund_name, '') = COALESCE(current_snapshot.fund_name, '')
@@ -469,12 +469,9 @@ def get_quarter_comparison(
                  AND COALESCE(previous_snapshot.security_name, '') = COALESCE(current_snapshot.security_name, '')
                 ORDER BY COALESCE(previous_snapshot.fund_name, current_snapshot.fund_name),
                          COALESCE(previous_snapshot.security_name, current_snapshot.security_name)
-                LIMIT :limit OFFSET :offset
             """), {
                 "previous_date": quarter_dates[previous_quarter],
                 "current_date": quarter_dates[current_quarter],
-                "limit": page_size,
-                "offset": (page - 1) * page_size,
             })
             rows = result.mappings().all()
     except Exception as e:
@@ -486,9 +483,19 @@ def get_quarter_comparison(
         )
         raise
 
+    cleaned_q = q.strip().lower()
+    if cleaned_q:
+        rows = [
+            row for row in rows
+            if cleaned_q in (row["fund_name"] or "").lower()
+        ]
+
+    total_count = len(rows)
+    start_idx = (page - 1) * page_size
+    paged_rows = rows[start_idx : start_idx + page_size]
+
     comparisons = []
-    total_count = rows[0]["total_count"] if rows else 0
-    for row in rows:
+    for row in paged_rows:
         previous_weight = row["previous_weight"]
         current_weight = row["current_weight"]
         if not row["previous_exists"]:
@@ -520,6 +527,7 @@ def get_quarter_comparison(
             ) else None,
             "status": status,
         })
+
     return {"items": comparisons, "total_count": total_count}
 
 
@@ -545,7 +553,7 @@ def search_holdings(query: str = "", limit: int = 100) -> Tuple[List[Dict[str, A
     """Return matching holdings and the reason demo data was used (None for live data)."""
     if not DB_CONNECTED:
         return mock_search_results(query, limit), DEMO_DB_UNAVAILABLE
-    
+
     try:
         with engine.connect() as conn:
             result = conn.execute(text(f"""
@@ -622,11 +630,13 @@ async def datastatus():
 async def compare(
     previous: str | None = Query(None, pattern=r"^\d{4}Q[1-4]$"),
     current: str | None = Query(None, pattern=r"^\d{4}Q[1-4]$"),
+    q: str = Query("", min_length=0),
     page: int = Query(1, ge=1),
 ):
     template = jinja_env.get_template("compare.html")
     quarters = get_available_quarters()
     quarter_dates = {quarter["quarter_id"]: quarter["quarter_end_date"] for quarter in quarters}
+    cleaned_q = q.strip()
     error = None
     comparisons = []
     total_count = 0
@@ -656,6 +666,7 @@ async def compare(
                 selected_previous,
                 selected_current,
                 quarter_dates,
+                q=cleaned_q,
                 page=page,
                 page_size=page_size,
             )
@@ -674,6 +685,7 @@ async def compare(
         current_audit=get_quarter_audit_metadata(selected_current),
         comparisons=comparisons,
         total_count=total_count,
+        query=cleaned_q,
         page=page,
         total_pages=(total_count + page_size - 1) // page_size,
         error=error,

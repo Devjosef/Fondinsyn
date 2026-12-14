@@ -40,7 +40,6 @@ FI quarterly ZIP/XML ──▶ Python ETL ──▶ PostgreSQL (raw / control)
 | `/api/diagnostics` | Database connectivity and latest-quarter diagnostics |
 | `/api/kpis` | Latest-quarter reported holdings market value and fund count |
 
-
 ## Local Development
 
 Requirements: Python 3.10+, PostgreSQL 15+, and (for Docker execution) Docker.
@@ -98,7 +97,6 @@ For step-by-step `dbt` builds (`dbt build --project-dir dbt --profiles-dir dbt`)
 - **Apache Airflow (`airflow/`):** Optional Docker Compose `orchestration` profile running `fondinsyn_pipeline` (`LocalExecutor`, Mondays 05:00, catch-up off, 2 retries 10 min apart): `init_schema` -> `pre_check` -> `fetch` -> `extract_transform` -> `load`, followed by `refresh_analytics` and `dbt_build` in parallel, then a short-circuit check on `ENABLE_SUPERSET_SYNC` (default `off`) before optional `superset_sync`. Both ETL (`SQLAlchemy < 2`) and `dbt` run in isolated virtualenvs in the image to avoid dependency conflicts. See [`docs/operations.md`](docs/operations.md) for startup commands, `./trigger.sh`, and local `venv-dbt` setup.
 - **Azure Infrastructure (`terraform/` — WIP):** Terraform configuration defining an isolated Azure development environment (resource group, VNet, internal Container Apps environment, private PostgreSQL 15 Flexible Server with private DNS, Basic Container Registry with admin disabled, managed identity with `AcrPull`, and Log Analytics). Separate from the existing live deployment, written with local state for trial use only, and not yet applied (`deploy_app` defaults to `false`).
 
-
 ## Live Data, Demo Fallback, and Data Model
 
 The dashboard reads from `ANALYTICS_SCHEMA` (default `analytics_dbt`, built by `dbt`).
@@ -125,7 +123,12 @@ For the 3-step legacy-to-`analytics_dbt` migration, `control.etl_log` skip reaso
 
 Data source: Finansinspektionen (FI) open data (`FFFS 2013:9` and `Lag (2013:561)` included as regulatory context only).
 
-### Viktig information
+## Documentation
+
+- [Operations, Orchestration, and Analytics Runbook](docs/operations.md): ETL execution, exit codes, `dbt` migration and `venv-dbt` setup, Airflow orchestration (`fondinsyn_pipeline`), and PostgreSQL integration tests.
+- [Data Model, Line Aggregation, and Reconciliation](docs/data-model.md): Schema conventions, repeated FI holding lines, `stg_holdings` aggregation rules, 2026Q1/Q2 reconciliation metrics, and provenance/fallback semantics.
+
+## Viktig information
 
 Datakälla: Finansinspektionen (FI). Uppgifterna hämtas från FI:s offentligt tillgängliga data.
 Källa och hämtningsdatum anges för respektive datamängd.

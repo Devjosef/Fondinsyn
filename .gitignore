@@ -4,6 +4,7 @@
 !.env.example
 /config/
 /venv/
+.venv/
 
 # Terraform local state, plans and secrets
 /terraform/.terraform/
@@ -18,7 +19,8 @@
 /dbt/logs/
 /dbt/dbt_packages/
 /dbt/.user.yml
-.venv/
+
+# Python
 __pycache__/
 *.py[cod]
 .pytest_cache/
@@ -52,6 +54,7 @@ logs/
 *.sqlite
 *.sqlite3
 *.db-*
+
 # Database backups & pg_dump archives
 /backups/
 *.dump

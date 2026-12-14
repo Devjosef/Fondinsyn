@@ -59,3 +59,13 @@ logs/
 /backups/
 *.dump
 backup_db.sh
+
+# Terraform local state, plans, lock/test HCLs and secrets
+/terraform/.terraform/
+/terraform/*.tfstate
+/terraform/*.tfstate.*
+/terraform/*.tfvars
+/terraform/*.tfvars.json
+/terraform/*.tfplan
+/terraform/*.hcl
+*.tftest.hcl

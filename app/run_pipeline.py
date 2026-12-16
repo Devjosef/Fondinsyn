@@ -399,7 +399,7 @@ def run_pipeline(config: dict) -> int:
     logger.info("=" * 80)
 
     metrics = PipelineMetrics()
-
+    # Docker verify has to be commented out only docker verify in order for the pipeline to run without checking Docker environment
     phases = [
         ('PRE_CHECK', phase_pre_check, True),
         ('DOCKER_VERIFY', phase_docker_verify, True),

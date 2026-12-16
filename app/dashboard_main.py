@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 from urllib.parse import parse_qs, urlsplit
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, params
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader
@@ -434,6 +434,15 @@ def get_quarter_comparison(
         return {"items": [], "total_count": 0}
 
     try:
+        previous_date = quarter_dates[previous_quarter]
+        current_date = quarter_dates[current_quarter]
+        offset = (page - 1) * page_size
+        params = {
+            "previous_date": previous_date,
+            "current_date": current_date,
+            "limit": page_size,
+            "offset": offset,
+        }
         with engine.connect() as conn:
             result = conn.execute(text(f"""
                 WITH previous_snapshot AS (
@@ -469,10 +478,8 @@ def get_quarter_comparison(
                  AND COALESCE(previous_snapshot.security_name, '') = COALESCE(current_snapshot.security_name, '')
                 ORDER BY COALESCE(previous_snapshot.fund_name, current_snapshot.fund_name),
                          COALESCE(previous_snapshot.security_name, current_snapshot.security_name)
-            """), {
-                "previous_date": quarter_dates[previous_quarter],
-                "current_date": quarter_dates[current_quarter],
-            })
+                LIMIT :limit OFFSET :offset
+            """), params)
             rows = result.mappings().all()
     except Exception as e:
         logger.error(
@@ -490,12 +497,10 @@ def get_quarter_comparison(
             if cleaned_q in (row["fund_name"] or "").lower()
         ]
 
-    total_count = len(rows)
-    start_idx = (page - 1) * page_size
-    paged_rows = rows[start_idx : start_idx + page_size]
+    total_count = rows[0]["total_count"] if rows and "total_count" in rows[0] else len(rows)
 
     comparisons = []
-    for row in paged_rows:
+    for row in rows:
         previous_weight = row["previous_weight"]
         current_weight = row["current_weight"]
         if not row["previous_exists"]:
